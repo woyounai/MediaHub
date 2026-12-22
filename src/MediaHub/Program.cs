@@ -115,6 +115,7 @@ app.MapGet("/api/browse", (string? path) =>
                 path = x,
                 isDirectory = true,
                 isDrive = true,
+                isIncomplete = false,
                 size = (long?)null,
                 modified = (DateTime?)null
             });
@@ -142,6 +143,7 @@ app.MapGet("/api/browse", (string? path) =>
                     path = info.FullName,
                     isDirectory = isDir,
                     isDrive = false,
+                    isIncomplete = DownloadService.IsIncompletePath(info.FullName),
                     size,
                     modified = info.LastWriteTime
                 });
@@ -152,6 +154,7 @@ app.MapGet("/api/browse", (string? path) =>
         {
             current = full,
             parent,
+            currentIsIncomplete = DownloadService.IsIncompletePath(full),
             hasMore,
             entries = entries.OrderByDescending(x => (bool)x.GetType().GetProperty("isDirectory")!.GetValue(x)!)
                              .ThenBy(x => (string)x.GetType().GetProperty("name")!.GetValue(x)!, StringComparer.OrdinalIgnoreCase)

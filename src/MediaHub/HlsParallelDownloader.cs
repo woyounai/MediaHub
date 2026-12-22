@@ -37,7 +37,7 @@ static class HlsParallelDownloader
         string manifest = "";
         for (var depth = 0; depth < 5; depth++)
         {
-            using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
+            using var response = await SendAsync(client, uri, token);
             response.EnsureSuccessStatusCode();
             uri = response.RequestMessage!.RequestUri!;
             if (response.Content.Headers.ContentLength is > 4 * 1024 * 1024) throw new IOException("Manifest too large");
@@ -127,7 +127,7 @@ static class HlsParallelDownloader
                 {
                     try
                     {
-                        using var response = await client.GetAsync(segment.Uri, HttpCompletionOption.ResponseHeadersRead, ct);
+                        using var response = await SendAsync(client, segment.Uri, ct);
                         response.EnsureSuccessStatusCode();
                         await using (var target = File.Create(segment.Key is null ? partial : encrypted))
                             await CopyBoundedAsync(await response.Content.ReadAsStreamAsync(ct), target, 256L * 1024 * 1024, ct);
@@ -135,7 +135,7 @@ static class HlsParallelDownloader
                         {
                             var keyBytes = await keys.GetOrAdd(segment.Key.AbsoluteUri, _ => new Lazy<Task<byte[]>>(async () =>
                             {
-                                using var keyResponse = await client.GetAsync(segment.Key, HttpCompletionOption.ResponseHeadersRead, token);
+                                using var keyResponse = await SendAsync(client, segment.Key, token);
                                 keyResponse.EnsureSuccessStatusCode();
                                 using var keyData = new MemoryStream();
                                 await CopyBoundedAsync(await keyResponse.Content.ReadAsStreamAsync(token), keyData, 16, token);
@@ -184,6 +184,16 @@ static class HlsParallelDownloader
                 await target.WriteAsync(buffer.AsMemory(0, read), token);
             }
         }
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, Uri uri, CancellationToken token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        if (response.IsSuccessStatusCode) return response;
+        var status = response.StatusCode;
+        response.Dispose();
+        throw new HttpRequestException($"HLS resource returned HTTP {(int)status}", null, status);
     }
 
     public static void CleanCompletedCache(string playlist, string saveDir)

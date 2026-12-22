@@ -17,7 +17,7 @@
 <label for="downloadSource">下载链接</label><textarea id="downloadSource" rows="3" placeholder="HTTP / HTTPS / FTP / magnet"></textarea>
 <label for="torrentFile">或选择种子文件</label><input id="torrentFile" type="file" accept=".torrent">
 <label for="downloadKind">下载类型</label><select id="downloadKind"><option value="auto">自动识别</option><option value="hls">HLS / m3u8</option></select>
-<label for="downloadName">保存名称（可选）</label><input id="downloadName" maxlength="160">
+<label for="downloadName">保存文件名（可修改）</label><input id="downloadName" maxlength="160" autocomplete="off" placeholder="留空时使用链接中的文件名"><p class="muted">HTTP/FTP 和 HLS 下载会使用此名称；留空时采用链接文件名。BT 仅修改任务名称，实际文件名由种子决定。HLS 输出为 MP4，名称末尾会补上 .mp4。</p>
 <label for="downloadDirectory">服务器下载目录</label><div class="directory-row"><input id="downloadDirectory" required><button type="button" id="chooseDirectory">选择文件夹</button></div>
 <label for="downloadPriority">任务优先级</label><select id="downloadPriority"><option value="1">高</option><option value="0" selected>普通</option><option value="-1">低</option></select>
 <label for="downloadProxy">代理（可选，HTTP/HTTPS/SOCKS5）</label><input id="downloadProxy" placeholder="http://127.0.0.1:7890">

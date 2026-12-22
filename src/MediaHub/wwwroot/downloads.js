@@ -47,7 +47,7 @@ function render() {
     if(['downloading','queued','fetching_metadata','finalizing'].includes(task.status))add('暂停','pause');
     if(['paused','error'].includes(task.status))add(task.status==='error'?'重试':'继续','resume');
     if(task.status==='completed'&&!task.indexed)add('加入媒体库','index');
-    add('详情','details');if(task.status==='completed'&&task.files?.length)add('保存到本机','file');if(task.status==='completed'&&task.files?.length>1)add('保存全部','files');if(task.status==='completed'&&task.files?.length&&localClient)add('打开文件','open-file');if(task.status!=='removed'&&localClient)add('打开服务器目录','open-folder');
+    add('详情','details');if(task.status==='completed'&&task.files?.length)add('下载到此设备','file');if(task.status==='completed'&&task.files?.length>1)add('全部下载到此设备','files');if(task.status==='completed'&&task.files?.length&&localClient)add('打开文件','open-file');if(task.status!=='removed'&&localClient)add('打开服务器目录','open-folder');
     add('移除任务','remove');row.append(select,content,progress,actions);$('taskList').append(row);
   }
   $('selectAllTasks').checked=list.length>0&&list.every(t=>selectedIds.has(t.id));

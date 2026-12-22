@@ -104,7 +104,7 @@ sealed class DownloadService : BackgroundService
             task.ActiveConnections = 0;
             task.Gid = null; // New owned engine; do not attach to another process's tasks.
             _tasks.Add(task.Id, task);
-            if (task.Progress != 1) Incomplete[task.SaveDir] = 0;
+            if (task.Status is not ("completed" or "removed") && task.Progress != 1) Incomplete[task.SaveDir] = 0;
         }
     }
 
@@ -221,6 +221,8 @@ sealed class DownloadService : BackgroundService
 
     public async Task ActAsync(string id, string action)
     {
+        HlsRun? removedHlsRun = null;
+        DownloadTaskRecord? removedTask = null;
         await _gate.WaitAsync();
         try
         {
@@ -241,9 +243,9 @@ sealed class DownloadService : BackgroundService
                     await StartTaskAsync(task);
                     break;
                 case "remove":
-                    if (_hls.TryGetValue(id, out var removedRun)) removedRun.Cancellation.Cancel();
+                    if (_hls.TryGetValue(id, out var removedRun)) { removedRun.Cancellation.Cancel(); removedHlsRun = removedRun; }
                     if (task.Gid is not null && task.Status is not ("completed" or "error")) await CallAsync("aria2.forceRemove", task.Gid);
-                    task.Status = "removed"; task.DownloadSpeed = 0; task.ActiveConnections = 0; break; // Never delete payload files.
+                    task.Status = "removed"; task.DownloadSpeed = 0; task.ActiveConnections = 0; removedTask = task; break; // Never delete payload files.
                 case "index":
                     if (task.Status != "completed") throw new ArgumentException("仅能索引已完成任务。");
                     Complete(task, true); break;
@@ -252,6 +254,11 @@ sealed class DownloadService : BackgroundService
             Save(task);
         }
         finally { _gate.Release(); }
+        if (removedTask is not null)
+        {
+            if (removedHlsRun?.Work is { } work) { try { await work; } catch { } }
+            Incomplete.TryRemove(removedTask.SaveDir, out _);
+        }
     }
 
     public async Task BulkActAsync(string[] ids, string action)

@@ -4,6 +4,7 @@ static class MediaFormats
 {
     static readonly FileExtensionContentTypeProvider Types = new();
     static readonly Dictionary<string, string> Categories = new(StringComparer.OrdinalIgnoreCase);
+    static readonly HashSet<string> SubtitleExtensions = new(StringComparer.OrdinalIgnoreCase) { ".srt", ".vtt", ".ass", ".ssa", ".sub" };
     static MediaFormats()
     {
         Add("电影", "video/mp4", "mp4 m4v mp4v f4v");
@@ -60,4 +61,14 @@ static class MediaFormats
         var extension = Path.GetExtension(path).ToLowerInvariant();
         return category == "音乐" || category == "电影" && extension is not (".iso" or ".img" or ".bdmv") || includeImages && category == "照片";
     }
+    public static bool IsVideo(string path) => CategoryFor(path) == "电影" && IsPlayable(path) && TryGetContentType(path, out _);
+    public static bool IsSubtitle(string path) => SubtitleExtensions.Contains(Path.GetExtension(path));
+    public static string SubtitleContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".vtt" => "text/vtt",
+        ".srt" => "application/x-subrip",
+        ".ass" or ".ssa" => "text/x-ssa",
+        ".sub" => "text/plain",
+        _ => "application/octet-stream"
+    };
 }
