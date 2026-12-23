@@ -42,6 +42,7 @@ var apiKey = paths.GetOrCreateApiKey();
 var apiKeyLock = new object();
 var port = int.TryParse(Environment.GetEnvironmentVariable("MEDIAHUB_PORT"), out var p) ? p : 8765;
 DlnaService.Map(app, port);
+MatroskaTracks.Map(app);
 SharePermissions.Map(app);
 DownloadService.Map(app);
 app.Urls.Clear();

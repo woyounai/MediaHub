@@ -66,11 +66,11 @@ English: Startup configuration checks the legacy `MediaHub-<current-user-SID>` t
 
 ## 播放与设备发现 / Playback and discovery
 
-中文：本地播放为原文件生成 12 小时有效的随机票据，返回 HTTP 串流 URL 和 M3U 地址。媒体 URL 在票据后附带经过 URL 编码的原文件名，M3U 同时包含媒体标题；文件名只用于显示，访问仍由随机票据授权。串流支持 HTTP Range，直接读取原文件，不经过 SMB、不转码。DLNA 使用服务器到接收设备的网络地址生成媒体 URL，再发送 AVTransport SOAP 指令。
+中文：网页内嵌播放器使用 HTML video 播放浏览器可解码的媒体，并将同目录同名 SRT/WebVTT 作为字幕轨；SRT 在服务端转换为 WebVTT。网页播放器通过文件签名识别 MPEG-TS，即使扩展名误写为 MP4 也会返回正确媒体类型。普通媒体用 Video.js 控制浏览器原生播放；MPEG-TS 由 mpegts.js 在浏览器端解复用到 MSE，不重编码。SRT 转为 WebVTT 并作为字幕轨加载。mpegts.js 静态 TS 播放不支持 seek。播放器依赖 CDN，浏览器须支持 MSE 和媒体编解码器。播放票据随机生成且有效 12 小时，串流支持 HTTP Range，直接读取原文件，不转码。现有外部播放器串流与 M3U 入口继续保留。`r`n`r`n中文：本地播放为原文件生成 12 小时有效的随机票据，返回 HTTP 串流 URL 和 M3U 地址。媒体 URL 在票据后附带经过 URL 编码的原文件名，M3U 同时包含媒体标题；文件名只用于显示，访问仍由随机票据授权。串流支持 HTTP Range，直接读取原文件，不经过 SMB、不转码。DLNA 使用服务器到接收设备的网络地址生成媒体 URL，再发送 AVTransport SOAP 指令。
 
 中文：索引列表可勾选视频与字幕生成带字幕 M3U 播放列表。按不区分大小写的同名及语言后缀匹配字幕；未勾选字幕时会查找视频同目录的同名字幕。支持 SRT、VTT、ASS、SSA 和 MicroDVD SUB，并检查字幕文件结构及可播放视频扩展名。M3U 播放列表使用 VLC 外部字幕扩展；接口同时返回每条视频和字幕的独立短期 URL，供 PotPlayer 手动分别打开视频并加载字幕。两种方式都不改变原文件，URL 由 12 小时随机票据授权。文件浏览器的多选批量索引逐个调用索引接口，不递归索引文件。
 
-English: Local playback creates a random ticket valid for 12 hours and returns HTTP stream and M3U URLs. The media URL appends the URL-encoded original filename after the ticket, and M3U includes the media title; the filename is for display while access remains authorized by the random ticket. Streaming supports HTTP Range and reads originals without SMB or transcoding. DLNA derives a media URL from the server's route to the receiver, then sends AVTransport SOAP commands.
+English: The embedded web player uses HTML video for browser-decodable media and attaches same-directory, same-basename SRT/WebVTT subtitles as a text track. SRT is converted to WebVTT on the server. The web player detects MPEG-TS by file signature, even when its extension is mislabeled as MP4. Video.js controls native playback for ordinary media. mpegts.js transmuxes MPEG-TS in the browser into MSE without re-encoding. SRT is converted to WebVTT and attached as a subtitle track. Static MPEG-TS playback through mpegts.js does not support seeking. Player dependencies load from CDNs, and the browser must support MSE and the media codecs. Playback tickets are random and valid for 12 hours. Streaming supports HTTP Range and reads originals without transcoding. Existing external-player stream and M3U entry points remain available.`r`n`r`nEnglish: Local playback creates a random ticket valid for 12 hours and returns HTTP stream and M3U URLs. The media URL appends the URL-encoded original filename after the ticket, and M3U includes the media title; the filename is for display while access remains authorized by the random ticket. Streaming supports HTTP Range and reads originals without SMB or transcoding. DLNA derives a media URL from the server's route to the receiver, then sends AVTransport SOAP commands.
 
 English: The index list can select videos and subtitles to create an M3U playlist with captions. Matching ignores case and accepts equal basenames or language suffixes. When no subtitle is selected, the service looks for a same-basename subtitle beside the video. Supported subtitle formats are SRT, VTT, ASS, SSA and MicroDVD SUB. The service checks subtitle structure and supported playable video extensions. The M3U playlist uses VLC's external-subtitle extension. The API also returns separate short-lived video and subtitle URLs for manually opening the video and loading its subtitle in PotPlayer. Both methods keep originals unchanged and use 12-hour random access tickets. File-browser batch indexing calls the index API once per selected file without recursion.
 
@@ -157,3 +157,21 @@ English: The server still needs the WinFsp driver; self-contained publishing onl
   English: The main app now runs unelevated, with temporary elevation for SMB operations; a normal startup entry replaces the scheduled task. Local checks covered normal privileges, WinFsp mounting, elevation success/error reporting, the SMB permissions endpoint and old-task removal. Sign-in startup has not been verified through a computer restart.
 - 中文：文档拆分为中文 README、英文 README、中英对照 AGENTS 与 DESIGN；README 只保留安装和使用，变更原因及维护约束移入本文件和 AGENTS。
   English: Documentation is split into Chinese/English READMEs and bilingual AGENTS/DESIGN. READMEs contain installation and usage only; change rationale and maintenance constraints live here and in AGENTS.
+
+## MKV 网页轨道 / MKV web tracks
+
+中文：服务端使用 ffprobe 读取 MKV 音轨和字幕信息。网页支持选择音轨和文本字幕，使用 FFmpeg 流复制封装为 MP4，并将文本字幕转换为 WebVTT。封装可能需要额外磁盘空间和时间。图像字幕不可选，浏览器仍须支持原视频和音频编码。临时串流票据有效期为 12 小时。
+
+English: The server uses ffprobe to inspect MKV audio and subtitle tracks. The web player can select audio and text subtitles. FFmpeg copies streams into MP4 and converts text subtitles to WebVTT. Remuxing requires additional disk space and time. Image subtitles are unavailable, and the browser must support the original video and audio codecs. Temporary stream tickets expire after 12 hours.
+
+
+
+中文：MKV 默认直接使用原文件和 HTTP Range 播放。音轨切换仅在浏览器暴露多个 audioTracks 时启用。文本字幕按需提取为 WebVTT，通过独立字幕轨加载，图像字幕暂不支持。
+
+English: MKV playback uses the original file with HTTP range requests. Audio switching is enabled when the browser exposes multiple audioTracks. Text subtitles are extracted on demand as WebVTT and loaded as separate tracks. Image subtitles are unsupported.
+
+## 移动布局 / Mobile layout
+
+中文：手机文件浏览器使用横向磁盘栏、双行路径栏和可滚动文件列表。已使用 320px、390px 和 768px 视口检查布局。
+
+English: The mobile file browser uses a horizontal drive bar, a two-row path toolbar and a scrollable file list. Layout was checked at 320px, 390px and 768px viewport widths.

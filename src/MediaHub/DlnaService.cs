@@ -39,6 +39,45 @@ static class DlnaService
             }
             catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
         });
+        app.MapPost("/api/player/prepare-with-subtitle", (SubtitlePlaylistRequest request, HttpRequest http) =>
+        {
+            try
+            {
+                var paths = (request.Paths ?? Array.Empty<string>()).Select(PathGuard.EnsureAllowed).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                var videos = paths.Where(MediaFormats.IsVideo).ToArray();
+                var subtitles = paths.Where(MediaFormats.IsSubtitle).ToArray();
+                if (videos.Length != 1 || paths.Length != videos.Length + subtitles.Length) return Results.BadRequest(new { error = "请选择一个视频和可选的匹配字幕。" });
+                var video = videos[0];
+                if (!File.Exists(video)) return Results.NotFound(new { error = "视频文件不存在。" });
+                var candidates = subtitles.Where(subtitle => SubtitleMatches(video, subtitle)).ToArray();
+                if (candidates.Length == 0)
+                {
+                    var stem = Path.GetFileNameWithoutExtension(video);
+                    candidates = new[] { ".srt", ".vtt", ".ass", ".ssa", ".sub" }.Select(extension => Path.Combine(Path.GetDirectoryName(video)!, stem + extension)).Where(File.Exists).ToArray();
+                }
+                if (candidates.Length == 0 && subtitles.Length == 1) candidates = subtitles;
+                var subtitle = candidates.Length == 1 ? candidates[0] : null;
+                if (candidates.Length > 1) return Results.BadRequest(new { error = "匹配到多个字幕，请只选择一个字幕文件。" });
+                if (subtitle is not null && (!File.Exists(subtitle) || !IsValidSubtitle(subtitle))) return Results.BadRequest(new { error = "字幕格式无效或内容不正确。" });
+                if (subtitle is not null && !new[] { ".srt", ".vtt" }.Contains(Path.GetExtension(subtitle), StringComparer.OrdinalIgnoreCase))
+                    return Results.BadRequest(new { error = "网页播放器目前支持 SRT 和 WebVTT 字幕。" });
+                var videoToken = NewToken();
+                Tickets[videoToken] = new(video, DateTime.UtcNow.AddHours(12));
+                var origin = RequestOrigin(http);
+                string? subtitleUrl = null;
+                if (subtitle is not null)
+                {
+                    var subtitleToken = NewToken();
+                    Tickets[subtitleToken] = new(subtitle, DateTime.UtcNow.AddHours(12));
+                    subtitleUrl = $"{origin}/player/subtitle-vtt/{subtitleToken}/{Uri.EscapeDataString(Path.GetFileName(subtitle))}";
+                }
+                MediaFormats.TryGetContentType(video, out var mime);
+                var isTransportStream = IsTransportStream(video);
+                if (isTransportStream) mime = "video/mp2t";
+                return Results.Ok(new { video = MediaUrl(origin, videoToken, video), playlist = $"{origin}/player/playlist/{videoToken}", mime, isTransportStream, subtitle = subtitleUrl, subtitleName = subtitle is null ? null : Path.GetFileName(subtitle) });
+            }
+            catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
+        });
         app.MapGet("/player/playlist/{token}", (string token, HttpRequest request) =>
         {
             if (!Tickets.TryGetValue(token, out var ticket) || ticket.Expires < DateTime.UtcNow) return Results.NotFound();
@@ -132,6 +171,20 @@ static class DlnaService
             response.Headers["Cache-Control"] = "no-store";
             return Results.File(path, MediaFormats.SubtitleContentType(path), enableRangeProcessing: true);
         });
+        app.MapGet("/player/subtitle-vtt/{token}/{fileName}", (string token, string fileName, HttpResponse response) =>
+        {
+            if (!Tickets.TryGetValue(token, out var ticket) || ticket.Expires < DateTime.UtcNow) return Results.NotFound();
+            var path = PathGuard.EnsureAllowed(ticket.Path);
+            if (!File.Exists(path) || !MediaFormats.IsSubtitle(path) || !IsValidSubtitle(path)) return Results.NotFound();
+            response.Headers["Cache-Control"] = "no-store";
+            var content = File.ReadAllText(path, Encoding.UTF8);
+            if (Path.GetExtension(path).Equals(".srt", StringComparison.OrdinalIgnoreCase))
+            {
+                content = Regex.Replace(content, @"(?m)^(\d{1,2}:\d{2}:\d{2}),(\d{3})\s+-->\s+(\d{1,2}:\d{2}:\d{2}),(\d{3})", "$1.$2 --> $3.$4");
+                content = "WEBVTT\n\n" + content;
+            }
+            return Results.Text(content, "text/vtt; charset=utf-8");
+        });
         app.MapGet("/api/dlna/devices", async (HttpResponse response) =>
         {
             response.Headers.CacheControl = "no-store";
@@ -167,29 +220,24 @@ static class DlnaService
     }
     static string MediaUrl(string origin, string token, string path) =>
         $"{origin.TrimEnd('/')}/dlna/media/{token}/{Uri.EscapeDataString(Path.GetFileName(path))}";
-    static string RequestOrigin(HttpRequest request)
-    {
-        var host = request.Host.Host;
-        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address))
-            host = PreferredLanAddress()?.ToString() ?? host;
-        var authority = request.Host.Port is int port ? $"{host}:{port}" : host;
-        return $"{request.Scheme}://{authority}";
-    }
-    static IPAddress? PreferredLanAddress()
+    static bool IsTransportStream(string path)
     {
         try
         {
-            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
-            socket.Connect(IPAddress.Parse("192.0.2.1"), 9);
-            if (socket.LocalEndPoint is IPEndPoint local && !IPAddress.IsLoopback(local.Address) && !local.Address.Equals(IPAddress.Any)) return local.Address;
+            using var stream = File.OpenRead(path);
+            if (stream.Length < 188) return false;
+            var bytes = new byte[188 * 4];
+            var read = stream.Read(bytes, 0, bytes.Length);
+            if (read < 188) return false;
+            var checks = Math.Min(4, read / 188);
+            for (var packet = 0; packet < checks; packet++) if (bytes[packet * 188] != 0x47) return false;
+            return true;
         }
-        catch { }
-        return NetworkInterface.GetAllNetworkInterfaces()
-            .Where(network => network.OperationalStatus == OperationalStatus.Up && network.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .SelectMany(network => network.GetIPProperties().UnicastAddresses)
-            .Select(unicast => unicast.Address)
-            .FirstOrDefault(candidate => candidate.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(candidate) && !candidate.Equals(IPAddress.Any) && !candidate.ToString().StartsWith("169.254.", StringComparison.Ordinal));
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
     }
+    static string RequestOrigin(HttpRequest request)
+        => $"{request.Scheme}://{request.Host.Value}";
     static string NewToken() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
     static bool SubtitleMatches(string video, string subtitle)
     {
@@ -224,6 +272,7 @@ static class DlnaService
         var path = PathGuard.EnsureAllowed(ticket.Path);
         if (!File.Exists(path)) return Results.NotFound();
         MediaFormats.TryGetContentType(path, out var mime);
+        if (IsTransportStream(path)) mime = "video/mp2t";
         response.Headers["transferMode.dlna.org"] = "Streaming";
         return Results.File(path, mime ?? "application/octet-stream", enableRangeProcessing: true);
     }
