@@ -26,6 +26,10 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 20L * 1024 *
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 20L * 1024 * 1024 * 1024);
 builder.Services.AddSingleton<AppPaths>();
 builder.Services.AddSingleton<MediaDb>();
+builder.Services.AddSingleton<VideoPreview>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<VideoPreview>());
+builder.Services.AddSingleton<TranscodeService>();
+builder.Services.AddHostedService<TranscodeService>(sp => sp.GetRequiredService<TranscodeService>());
 builder.Services.AddSingleton<DownloadService>();
 builder.Services.AddHostedService<DownloadService>(sp => sp.GetRequiredService<DownloadService>());
 builder.Services.AddSingleton<VirtualFileSystem>();
@@ -43,6 +47,7 @@ var apiKeyLock = new object();
 var port = int.TryParse(Environment.GetEnvironmentVariable("MEDIAHUB_PORT"), out var p) ? p : 8765;
 DlnaService.Map(app, port);
 MatroskaTracks.Map(app);
+TranscodeService.Map(app);
 SharePermissions.Map(app);
 DownloadService.Map(app);
 app.Urls.Clear();
@@ -103,6 +108,9 @@ app.MapGet("/api/config", (HttpContext context) => Results.Ok(new
 
 app.MapGet("/api/items", (string? search, string? category) =>
     Results.Ok(new { items = db.SearchItems(search ?? "", category ?? ""), count = db.CountItems() }));
+
+app.MapGet("/api/items/{id:long}/preview", (long id, HttpContext context, VideoPreview previews) =>
+    previews.GetAsync(id, context, app.Lifetime.ApplicationStopping));
 
 app.MapGet("/api/browse", (string? path) =>
 {
@@ -311,6 +319,7 @@ app.MapPost("/api/files/move", (MoveRequest request) =>
         if (Directory.Exists(source) && PathGuard.IsSameOrChild(targetDir, source))
             return Results.BadRequest(new { error = "不能将文件夹移动到自身内部。" });
         var destination = PathGuard.UniquePath(Path.Combine(targetDir, Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar))));
+        TranscodeService.EnsureUnlocked(source);
         FileOps.MovePath(source, destination);
         db.RemovePathAndChildren(source);
         FileIndexer.Index(destination, db, true);
@@ -345,6 +354,7 @@ app.MapDelete("/api/files", ([FromBody] PathRequest request) =>
         var full = PathGuard.EnsureAllowed(request.Path);
         PathGuard.EnsureNotDriveRoot(full);
         if (!File.Exists(full) && !Directory.Exists(full)) return Results.NotFound(new { error = "文件不存在。" });
+        TranscodeService.EnsureUnlocked(full);
         var name = Path.GetFileName(full.TrimEnd(Path.DirectorySeparatorChar));
         if (Directory.Exists(full))
             FileSystem.DeleteDirectory(full, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
@@ -606,6 +616,7 @@ static class FileIndexer
     {
         var count = 0;
         var full = Path.GetFullPath(path);
+        if (MatroskaMerge.IsTemporary(full)) throw new InvalidOperationException("不能索引临时文件。");
         if (DownloadService.IsIncompletePath(full)) throw new InvalidOperationException("下载尚未完成，不能索引临时文件。");
         if (File.Exists(full)) { db.Upsert(full); return 1; }
         if (!Directory.Exists(full)) throw new FileNotFoundException("路径不存在。", full);
@@ -623,7 +634,7 @@ static class FileIndexer
             {
                 try
                 {
-                    if (DownloadService.IsIncompletePath(child)) continue;
+                    if (DownloadService.IsIncompletePath(child) || MatroskaMerge.IsTemporary(child)) continue;
                     var attr = File.GetAttributes(child);
                     if ((attr & FileAttributes.ReparsePoint) != 0) continue;
                     db.Upsert(child); count++;
@@ -688,7 +699,7 @@ sealed class MediaDb
 {
     private readonly string _connection;
     public MediaDb(AppPaths paths) => _connection = new SqliteConnectionStringBuilder { DataSource = paths.DatabasePath, Mode = SqliteOpenMode.ReadWriteCreate, Cache = SqliteCacheMode.Shared }.ToString();
-    private SqliteConnection Open()
+    internal SqliteConnection Open()
     {
         var c = new SqliteConnection(_connection);
         c.Open();
@@ -719,7 +730,7 @@ sealed class MediaDb
     public void Upsert(string path)
     {
         path = System.IO.Path.GetFullPath(path);
-        if (DownloadService.IsIncompletePath(path)) return;
+        if (DownloadService.IsIncompletePath(path) || MatroskaMerge.IsTemporary(path)) return;
         var isDir = Directory.Exists(path);
         var info = isDir ? (FileSystemInfo)new DirectoryInfo(path) : new FileInfo(path);
         if (!info.Exists) return;
@@ -753,11 +764,20 @@ sealed class MediaDb
         {
             var path = r.GetString(1);
             list.Add(new { id = r.GetInt64(0), path, name = r.GetString(2), category = r.GetString(3),
-                isDirectory = r.GetInt32(4) == 1, size = r.GetInt64(5), modifiedUtc = r.GetString(6),
+                isVideo = r.GetInt32(4) == 0 && MediaFormats.IsVideo(path), isDirectory = r.GetInt32(4) == 1, size = r.GetInt64(5), modifiedUtc = r.GetString(6),
                 indexedUtc = r.GetString(7), displayName = GetDisplayName(path), description = GetDescription(path), exists = File.Exists(path) || Directory.Exists(path) });
         }
         return list;
     }
+    public string? GetVideoPath(long id)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT Path FROM Items WHERE Id=$id AND IsDirectory=0";
+        cmd.Parameters.AddWithValue("$id", id);
+        return cmd.ExecuteScalar() as string;
+    }
+
     public int CountItems()
     {
         using var c = Open(); using var cmd = c.CreateCommand(); cmd.CommandText = "SELECT COUNT(*) FROM Items"; return Convert.ToInt32(cmd.ExecuteScalar());
@@ -800,6 +820,7 @@ sealed class MediaDb
         var destination = Path.Combine(Path.GetDirectoryName(oldPath)!, name);
         if (oldPath == destination) return oldPath;
         if (File.Exists(destination) || Directory.Exists(destination)) throw new IOException("目标名称已存在。");
+        TranscodeService.EnsureUnlocked(oldPath);
         File.Move(oldPath, destination);
         try
         {

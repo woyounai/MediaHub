@@ -40,12 +40,28 @@ The script stops the previous process, publishes to `artifacts/verified` and sta
 
 ### Index and manage files
 
+The library opens in Midnight Cinema card view. Switch to List if preferred. Your browser remembers the view. Expand File and batch actions to upload or manage files. Select a video card or row to generate a sheet of 16 timestamped frames from across the video in the background. Keep browsing while it loads. Click the sheet in File details to enlarge it and choose Actual size to pan. Short clips may repeat frames. Missing duration information or decoding errors can prevent a preview.
+
 - Choose Browse server files and index files or folders. Folder indexing can be recursive. Indexing does not copy or move originals.
 - Upload files copies client files into the current server directory. Use the file browser to index files already on the server.
 - Use each row's Actions menu to edit names, descriptions and categories, or download, copy and move files.
 - Editing the actual filename renames the original. Display names and descriptions update catalogue metadata only.
 - Select multiple rows to change categories or remove indexes. Removing an index keeps the original; recycling an original file affects that file.
 - Add directories under Folder watches for automatic updates. Choose Sync for a manual scan.
+
+### Transcode center and MKV merging
+
+1. Select one video and 1–16 SRT, VTT, ASS or SSA subtitles in the library. Click “Merge into MKV”. Names do not need to match. Each subtitle becomes a selectable track.
+2. The default copies audio and video without quality loss. Choose “Transcode to H.264” to change the video codec. This takes longer and may reduce quality. Audio keeps its original codec.
+3. Click “Add to queue”. You can close the page once submission is confirmed. Keep MediaHub running on the server. The video folder must be writable and have enough free space.
+4. The new MKV is saved beside the video and added to the library. Name conflicts get a numeric suffix. Originals are kept. Incompatible audio or embedded subtitles can prevent merging.
+
+Click “View transcode progress” after submission or open “Transcode center” under “Administration”.
+
+- Jobs run one at a time in submission order. Queued and processing jobs allow reading and playback but prevent writing, moving, renaming or deleting their video and subtitles. Shared sources stay locked until the last job finishes.
+- The page refreshes every second with queue position, progress, processing speed and estimated time left. When duration is unknown, only processed time and available speed information are shown.
+- Cancel queued or running jobs before the output is being saved. Retry a failed or canceled job to start a new attempt from the beginning. The previous record is kept. Removing a history record keeps all files.
+- After MediaHub restarts, queued jobs resume. Interrupted jobs are marked failed. Check the video folder before retrying.
 
 ### SMB sharing
 

@@ -246,7 +246,7 @@ static class DlnaService
         if (subtitleStem.Equals(videoStem, StringComparison.OrdinalIgnoreCase)) return true;
         return subtitleStem.Length > videoStem.Length && subtitleStem.StartsWith(videoStem, StringComparison.OrdinalIgnoreCase) && subtitleStem[videoStem.Length] is '.' or '_' or '-';
     }
-    static bool IsValidSubtitle(string path)
+    internal static bool IsValidSubtitle(string path)
     {
         try
         {

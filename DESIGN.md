@@ -2,9 +2,9 @@
 
 ## 目标与边界 / Purpose and scope
 
-中文：MediaHub 在 Windows 服务器上管理原文件索引，通过网页操作文件，并通过 WinFsp 将已索引文件按分类映射为一个只读 SMB 共享。索引不是文件副本，虚拟入口不是硬链接或符号链接。当前不提供转码、独立 Windows 服务或登录前启动。
+中文：MediaHub 在 Windows 服务器上管理原文件索引，通过网页操作文件，并通过 WinFsp 将已索引文件按分类映射为一个只读 SMB 共享。索引不是文件副本，虚拟入口不是硬链接或符号链接。支持离线合并 MKV 和可选 H.264 转码。当前不提供独立 Windows 服务或登录前启动。
 
-English: MediaHub manages original-file indexes on a Windows server, provides web file operations, and projects indexed files by category into one read-only SMB share through WinFsp. An index is not a file copy; virtual entries are not hard links or symlinks. Transcoding, a standalone Windows service and startup before sign-in are currently outside the implementation.
+English: MediaHub manages original-file indexes on a Windows server, provides web file operations, and projects indexed files by category into one read-only SMB share through WinFsp. An index is not a file copy; virtual entries are not hard links or symlinks. Offline MKV merging supports optional H.264 encoding. A standalone Windows service and startup before sign-in are currently outside the implementation.
 
 ## 模块 / Modules
 
@@ -17,6 +17,8 @@ English: MediaHub manages original-file indexes on a Windows server, provides we
 | `Elevation.cs` | 临时管理员进程及命名管道结果回传 / Temporary elevated processes and named-pipe results |
 | `StartupService.cs` | 普通启动项、旧计划任务迁移、后台控制台隐藏 / Normal startup entry, legacy task migration and background console hiding |
 | `DlnaService.cs` | SSDP 发现、设备描述、SOAP 播放、串流票据与 M3U / SSDP discovery, device descriptions, SOAP playback, stream tickets and M3U |
+| `TranscodeService.cs`、`MatroskaMerge.cs` | 后台转码队列、源文件锁、进度与历史 / Background transcoding queue, source locks, progress and history |
+| `wwwroot/transcodes.html`、`wwwroot/transcodes.js` | 转码中心界面 / Transcode center UI |
 | `MediaFormats.cs` | 扩展名分类、MIME 和可播放格式判断 / Extension categories, MIME types and playable-format checks |
 | `ExplorerIndexMenu.cs` | 当前用户资源管理器索引菜单 / Current-user Explorer indexing menu |
 | `TrayHost.cs` | 托盘菜单及退出生命周期 / Tray menu and shutdown lifecycle |
@@ -129,6 +131,14 @@ English: Web assets are copied into `artifacts/verified` during publish. After f
 
 ## 界面风格 / Interface style
 
+中文：「午夜影院」使用 cinema.css，卡片与列表共享选择、筛选和文件操作。浏览器用 mh_view 保存视图。详情页等待 400 毫秒再请求 ?sheet=1，未命中时返回 202，每秒轮询。VideoPreview 后台服务有 8 个排队位置，按索引 ID、路径、大小和修改时间合并请求。单独串行生成 1920×1080 的 4×4 JPEG，ffprobe 获取时长，FFmpeg 低优先级分段定位，时间标记为取样位置。任务限时 60 秒，无轮询超过 5 秒后在下一次取帧前停止。拼图独立使用 32 MiB 内存缓存，成功缓存 30 分钟，失败缓存 1 分钟。
+
+English: Midnight Cinema uses cinema.css. Cards and lists share selection, filters and actions. The browser stores the view in mh_view. Details wait 400 ms before requesting ?sheet=1 and poll once per second after a 202 response. VideoPreview queues up to eight jobs and coalesces requests by ID, path, size and modification time. A single background worker builds a 1920×1080 four-by-four JPEG using ffprobe duration and low-priority FFmpeg seeks. Labels show sample positions. Jobs time out after 60 seconds and stop before the next frame after five seconds without polling. A separate 32 MiB memory cache stores sheets for 30 minutes and failures for one minute.
+
+中文：卡片和列表按可视范围加载单帧封面。/api/items/{id}/preview 通过 API Key 验证后按索引 ID 查询路径，使用 PathGuard 并排除未完成下载。VideoPreview.cs 仅允许 FFmpeg 读取本地白名单格式，从开头最多 24 帧中选择代表帧输出 JPEG。最多并发两次提取，每次限时 12 秒。按路径、大小和修改时间在内存缓存，容量 32 MiB，响应禁止存储。
+
+English: Cards and lists load single-frame covers near the viewport. After API key validation, /api/items/{id}/preview resolves the indexed path by ID, applies PathGuard and excludes incomplete downloads. VideoPreview.cs restricts FFmpeg to local files and approved formats, selecting a representative JPEG from up to 24 opening frames. Two extractions can run concurrently with a 12-second limit each. A 32 MiB memory cache uses path, size and modification time as the key. Responses specify no-store.
+
 中文：媒体库表格使用固定列布局，名称和原始路径单行省略，悬停显示完整内容；选中行后的详情仍显示全文。语言切换按钮置于顶部栏内，使用透明玻璃样式与可见键盘焦点，不再固定悬浮遮挡内容。
 
 English: The library table uses fixed column layout with single-line ellipsis for names and original paths, full hover titles, and complete text in the selected row's details. The language switch sits inside the header with transparent glass styling and visible keyboard focus instead of floating over content.
@@ -157,6 +167,24 @@ English: The server still needs the WinFsp driver; self-contained publishing onl
   English: The main app now runs unelevated, with temporary elevation for SMB operations; a normal startup entry replaces the scheduled task. Local checks covered normal privileges, WinFsp mounting, elevation success/error reporting, the SMB permissions endpoint and old-task removal. Sign-in startup has not been verified through a computer restart.
 - 中文：文档拆分为中文 README、英文 README、中英对照 AGENTS 与 DESIGN；README 只保留安装和使用，变更原因及维护约束移入本文件和 AGENTS。
   English: Documentation is split into Chinese/English READMEs and bilingual AGENTS/DESIGN. READMEs contain installation and usage only; change rationale and maintenance constraints live here and in AGENTS.
+
+## MKV 文件合并 / MKV file merging
+
+中文：MatroskaMerge 通过受 API Key 保护的 POST /api/files/merge-mkv 接收一个视频和 1–16 个文本字幕路径。PathGuard 校验路径，排除未完成下载。ffprobe 和 FFmpeg 限用本地文件协议与指定输入格式。默认复制音视频，可选 libx264 转码视频。保留兼容的内嵌字幕，外部 SRT/VTT 转为 SubRip，ASS/SSA 使用 ASS。
+
+English: MatroskaMerge accepts one video and 1–16 text subtitle paths through the API-key-protected POST /api/files/merge-mkv. PathGuard validates paths and incomplete downloads are excluded. ffprobe and FFmpeg use local files and allowlisted input formats. Audio and video are copied by default with optional libx264 video encoding. Compatible embedded subtitles are retained. External SRT/VTT use SubRip and ASS/SSA use ASS.
+
+中文：TranscodeService 在返回 HTTP 202 前以 FileShare.Read 持有全部源文件并持久化任务。移动、改名、回收操作另行检查源文件及其父目录。单个后台工作线程按提交顺序执行，独立于请求生命周期。FFmpeg 通过 -progress pipe:1 报告处理时长与速度，页面每秒查询受 API Key 保护的 /api/transcodes，结合 ffprobe 时长估算比例和剩余时间。实时数据在内存更新，状态变更写入 SQLite TranscodeTasks。保存前可取消，重试创建独立记录，移除仅删除终态记录。
+
+English: TranscodeService holds all source files with FileShare.Read and persists the job before returning HTTP 202. Move, rename and recycle operations also check source paths and their parent folders. A single background worker processes jobs in submission order independently of HTTP requests. FFmpeg reports elapsed media time and speed via -progress pipe:1. The UI polls the API-key-protected /api/transcodes endpoint every second and uses ffprobe duration to estimate progress and remaining time. Live measurements stay in memory and state transitions persist in SQLite TranscodeTasks. Cancellation is allowed until finalization. Retries create separate records and removal applies only to terminal records.
+
+中文：服务重启后按 SQLite 行序恢复排队任务，重新校验并锁定源文件。已中断的运行或保存任务标为失败，避免自动重复生成文件。取消中的任务标为已取消。重试从头执行，不续写旧的临时文件。
+
+English: On restart, queued jobs are restored in SQLite row order after validation and reacquisition of file locks. Interrupted processing or finalization is marked failed to prevent automatic duplicate outputs. Pending cancellations become canceled. Retries start from scratch.
+
+中文：同目录的 .mediahub-*.mkv.partial 临时文件不进入索引。成功后以不覆盖方式改名，再索引并刷新虚拟视图。索引或刷新失败时保留成品并提示用户。失败或取消时尽力删除临时文件，强制退出可能留下临时文件。
+
+English: The index skips adjacent .mediahub-*.mkv.partial files. On success the server renames without overwriting, indexes the output and refreshes the virtual view. Index or refresh failures preserve the file and notify the user. Failure and cancellation trigger best-effort cleanup. Forced exits may leave partial files.
 
 ## MKV 网页轨道 / MKV web tracks
 

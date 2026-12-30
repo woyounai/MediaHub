@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediaHub · 转码中心</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/downloads.css">
+<style>
+.intro a{padding:11px 18px;border-radius:16px;text-decoration:none;font-weight:600;flex:none}
+.workspace{margin-top:20px}
+.job{padding:22px 0;border-top:1px solid rgba(255,255,255,.14);overflow-wrap:anywhere}
+.job h2{font-size:17px}
+.job p{margin:6px 0}
+.job .stats{margin:8px 0;justify-content:flex-start;flex-wrap:wrap}
+.job .task-actions{flex-wrap:wrap;overflow:visible}
+.job summary{cursor:pointer;padding:8px 0}
+.job summary:focus-visible{outline:2px solid var(--gold);border-radius:16px}
+.job [hidden]{display:none}
+.job progress{height:12px;min-width:0}
+.job .status-pill,.job .error{color:var(--gold)}
+.job .download-user-content{white-space:pre-wrap}
+#connection{overflow-wrap:anywhere}
+@media(max-width:760px){.job .task-actions{justify-content:flex-start}.filters nav button{font-size:13px;padding:8px 11px}}
+</style>
+</head>
+<body>
+<header><a href="/">← 媒体库</a><strong>MEDIAHUB / TRANSCODE</strong></header>
+<main>
+<section class="glass intro">
+<div><p class="eyebrow">MKV · H.264</p><h1>转码中心</h1>
+<p class="muted">服务器按顺序处理任务，关闭网页后继续运行。</p>
+<p class="muted">在媒体库勾选视频和字幕，点击“合并为 MKV”添加任务。</p></div>
+<a class="primary" href="/">去媒体库添加</a>
+</section>
+<p id="connection" role="status"></p>
+<section class="glass workspace">
+<div class="filters">
+<nav aria-label="转码状态">
+<button data-tab="all" aria-pressed="true">全部任务</button>
+<button data-tab="active" aria-pressed="false">进行中</button>
+<button data-tab="queued" aria-pressed="false">排队中</button>
+<button data-tab="completed" aria-pressed="false">已完成</button>
+<button data-tab="failed" aria-pressed="false">转码失败</button>
+<button data-tab="history" aria-pressed="false">历史记录</button>
+</nav>
+<input id="searchTasks" type="search" placeholder="搜索转码任务" aria-label="搜索转码任务">
+</div>
+<p id="counts" class="muted"></p>
+<div id="taskList"></div><p id="empty" class="muted" hidden>暂无匹配任务</p>
+</section>
+</main>
+<div id="notice" role="alert"></div>
+<template id="jobTemplate">
+<article class="job">
+<h2 class="download-user-content"></h2>
+<div class="stats"><span class="status-pill"></span><span class="mode"></span><span class="lock">源文件已锁定</span></div>
+<div class="task-progress"><progress max="100" aria-label="任务进度"></progress><span></span></div>
+<p class="metrics muted"></p>
+<p class="error"></p>
+<p class="muted"><span>提交时间</span> <time></time> <span class="end"><span>结束时间</span> <time></time></span></p>
+<p class="output"><span>输出文件</span> <span class="download-user-content"></span></p>
+<details class="muted"><summary>查看源文件</summary><div class="download-user-content"></div></details>
+<div class="task-actions"><button data-action="cancel">取消</button><button data-action="retry">重试</button><button data-action="remove">移除记录</button></div>
+</article>
+</template>
+<script src="/i18n.js"></script>
+<script src="/transcodes.js"></script>
+</body>
+</html>

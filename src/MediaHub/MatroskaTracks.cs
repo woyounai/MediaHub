@@ -4,7 +4,7 @@ using System.Collections.Concurrent;
 
 static class MatroskaTracks
 {
-    record Track(int Index, string Type, string Codec, string? Language, string? Title, int Channels, bool Default);
+    internal record Track(int Index, string Type, string Codec, string? Language, string? Title, int Channels, bool Default);
     record Output(string Path, DateTime Expires, int? Subtitle);
     static readonly ConcurrentDictionary<string, Output> Outputs = new();
 
@@ -15,17 +15,20 @@ static class MatroskaTracks
         foreach (var arg in args) info.ArgumentList.Add(arg);
         return Process.Start(info) ?? throw new IOException("无法启动媒体工具。");
     }
-    static async Task<Track[]> Probe(string path, CancellationToken ct)
+    internal static async Task<(Track[] Tracks, double Duration)> Probe(string path, CancellationToken ct)
     {
-        using var process = Start("ffprobe", "-v", "error", "-show_streams", "-of", "json", path);
+        using var process = Start("ffprobe", "-v", "error", "-protocol_whitelist", "file", "-format_whitelist", MatroskaMerge.VideoFormats, "-show_streams", "-show_entries", "format=duration", "-of", "json", path);
         var output = process.StandardOutput.ReadToEndAsync(ct);
         var errors = process.StandardError.ReadToEndAsync(ct);
         try { await process.WaitForExitAsync(ct); }
         catch { if (!process.HasExited) process.Kill(true); throw; }
         var json = await output; await errors;
-        if (process.ExitCode != 0) throw new IOException("无法解析 MKV 轨道。");
+        if (process.ExitCode != 0) throw new IOException("无法解析视频轨道。");
         using var doc = JsonDocument.Parse(json);
-        return doc.RootElement.GetProperty("streams").EnumerateArray().Select(s =>
+        double duration = 0;
+        if (doc.RootElement.TryGetProperty("format", out var format) && format.TryGetProperty("duration", out var seconds))
+            double.TryParse(seconds.GetString(), System.Globalization.CultureInfo.InvariantCulture, out duration);
+        var tracks = doc.RootElement.GetProperty("streams").EnumerateArray().Select(s =>
         {
             string? Tag(string key) => s.TryGetProperty("tags", out var tags) && tags.TryGetProperty(key, out var v) ? v.GetString() : null;
             return new Track(s.GetProperty("index").GetInt32(), s.GetProperty("codec_type").GetString() ?? "",
@@ -33,6 +36,7 @@ static class MatroskaTracks
                 s.TryGetProperty("channels", out var ch) ? ch.GetInt32() : 0,
                 s.TryGetProperty("disposition", out var d) && d.TryGetProperty("default", out var def) && def.GetInt32() == 1);
         }).ToArray();
+        return (tracks, double.IsFinite(duration) && duration > 0 ? duration : 0);
     }
     public record Request(string Path, int? Audio, int? Subtitle);
     public static void Map(WebApplication app)
@@ -43,7 +47,7 @@ static class MatroskaTracks
             {
                 var path = PathGuard.EnsureAllowed(request.Path);
                 if (!File.Exists(path) || !Path.GetExtension(path).Equals(".mkv", StringComparison.OrdinalIgnoreCase)) return Results.BadRequest(new { error = "请选择 MKV 文件。" });
-                var tracks = await Probe(path, ct);
+                var (tracks, _) = await Probe(path, ct);
                 return Results.Ok(tracks.Where(t => t.Type is "video" or "audio" or "subtitle"));
             }
             catch (Exception ex) { return Results.BadRequest(new { error = ex.Message }); }
@@ -55,7 +59,7 @@ static class MatroskaTracks
             {
                 var path = PathGuard.EnsureAllowed(request.Path);
                 if (!File.Exists(path) || !Path.GetExtension(path).Equals(".mkv", StringComparison.OrdinalIgnoreCase)) return Results.BadRequest(new { error = "请选择 MKV 文件。" });
-                var tracks = await Probe(path, ct);
+                var (tracks, _) = await Probe(path, ct);
                 var video = tracks.FirstOrDefault(t => t.Type == "video") ?? throw new IOException("未找到视频轨道。");
                 if (request.Audio is int a && !tracks.Any(t => t.Index == a && t.Type == "audio")) throw new IOException("音轨无效。");
                 var sub = request.Subtitle is int s ? tracks.FirstOrDefault(t => t.Index == s && t.Type == "subtitle") ?? throw new IOException("字幕轨无效。") : null;

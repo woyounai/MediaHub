@@ -1,5 +1,34 @@
 (() => {
 const pairs = {
+'放大预览':'Enlarge preview','后台生成 16 张截图中…':'Generating 16 frames in the background…','预览不可用':'Preview unavailable','点击放大 · 16 张截图':'Enlarge · 16 frames','原始尺寸':'Actual size','适应窗口':'Fit to window',
+'媒体库':'Media library','卡片':'Cards','列表':'List','文件与批量操作':'File and batch actions','全选':'Select all','没有匹配的文件':'No matching files',
+'视频预览':'Video preview',
+'转码中心':'Transcode center','加入转码队列':'Add to queue','正在提交…':'Submitting…',
+'查看转码进度':'View transcode progress','已加入转码队列，关闭网页后仍会继续。':'Queued. Processing continues after you close the page.',
+'转码任务已锁定源文件，请等待完成或取消任务。':'Source locked for transcoding. Wait for completion or cancel the task.',
+'转码任务不存在。':'Task not found.','当前任务状态不支持此操作。':'This action is unavailable in the current state.',
+'服务已中断，请检查输出目录后重试。':'Service interrupted. Check the output folder before retrying.',
+'在媒体库勾选视频和字幕，点击“合并为 MKV”添加任务。':'Select a video and subtitles in the library and choose “Merge into MKV”.',
+'服务器按顺序处理任务，关闭网页后继续运行。':'The server processes tasks in order, even after you close this page.',
+'去媒体库添加':'Add from library','搜索转码任务':'Search tasks','转码状态':'Transcode status',
+'全部任务':'All tasks','进行中':'Active','排队中':'Queued','历史记录':'History','已完成':'Completed',
+'转码失败':'Failed','已取消':'Canceled','正在取消':'Canceling','正在保存':'Saving','处理中':'Processing',
+'源文件已锁定':'Sources locked','直接封装':'Remux','查看源文件':'View sources','预计剩余':'Estimated time left',
+'重试':'Retry','移除记录':'Remove record','只移除历史记录，保留所有文件？':'Remove this record and keep all files?',
+'取消此转码任务？':'Cancel this task?','暂无匹配任务':'No matching tasks','请返回媒体库连接服务器。':'Return to the library to connect.',
+'无法刷新转码任务，正在重连…':'Cannot refresh tasks. Reconnecting…','任务进度':'Task progress','排队和处理期间会锁定视频和字幕，仍可读取和播放。':'While queued or processing, video and subtitle files are locked. Reading and playback remain available.',
+'提交时间':'Submitted','结束时间':'Finished','输出文件':'Output file','任务操作失败。':'Task action failed.',
+'不能索引临时文件。':'Temporary files cannot be indexed.',
+'合并为 MKV':'Merge into MKV',
+'请勾选一个视频和 1–16 个 SRT、VTT、ASS 或 SSA 字幕。':'Select one video and 1–16 SRT, VTT, ASS or SSA subtitle files.',
+'转码为 H.264（更慢，可能损失画质）':'Transcode to H.264 (slower, may reduce quality)',
+'默认复制音视频，每份字幕可单独开关。新文件保存在视频目录并自动索引，重名时添加编号。':'Audio and video are copied by default. Each subtitle is selectable. The new file is saved beside the video and indexed automatically. Existing names get a number suffix.',
+'文件已保存，请手动索引或刷新共享。':'File saved. Index it manually or refresh the share.',
+'文件不存在或下载尚未完成。':'A file is missing or still downloading.',
+'字幕格式无效或内容不正确。':'Invalid subtitle format or content.',
+'无法解析视频轨道。':'Cannot read video tracks.',
+'无法启动媒体工具。':'Cannot start the media tool.',
+'合并失败，请检查媒体编码、字幕内容、写入权限和剩余空间。':'Merge failed. Check codecs, subtitle content, write permissions and available space.',
 '兼容播放':'Compatibility playback','浏览器可能不支持':'Browser may not support',
 '正在连接所选轨道…':'Connecting selected tracks…','选择音轨和字幕后应用。':'Select audio and subtitles, then apply.',
 '音轨':'Audio track','字幕':'Subtitles','关闭字幕':'Subtitles off','应用轨道':'Apply tracks','正在读取 MKV 轨道…':'Reading MKV tracks…','选择音轨和字幕后应用。首次封装可能需要较长时间。':'Select audio and subtitles, then apply. Initial remuxing may take time.','正在封装所选轨道…':'Remuxing selected tracks…','轨道已应用。':'Tracks applied.','图像字幕':'Image subtitles','默认':'Default',
@@ -15,7 +44,7 @@ let language=localStorage.getItem('mh_language')||'zh';
 const keys=Object.keys(pairs).sort((a,b)=>b.length-a.length), pattern=new RegExp(keys.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
 const translate=value=>language==='en'?value.replace(pattern,key=>pairs[key]):value;
 const originals=new WeakMap(),lastValues=new WeakMap(),attrOriginals=new WeakMap();
-const excluded='.download-user-content,#dName,#dPath,#dDescription,#dlnaFile,#localPlayerTitle,#displayNamePath,#dlnaDevices,#sharePermissionRows span,#shareUserOptions,script,style';
+const excluded='#mergeFiles,.download-user-content,#dName,#dPath,#dDescription,#dlnaFile,#localPlayerTitle,#displayNamePath,#dlnaDevices,#sharePermissionRows span,#shareUserOptions,script,style';
 function excludedText(node){const parent=node.parentElement;if(!parent||parent.closest(excluded))return true;const td=parent.closest('td');if(td&&td.parentElement?.parentElement?.id==='rows'){const i=Array.from(td.parentElement.children).indexOf(td);if(i===2||i===3)return true}return false}
 function render(){const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(walker.nextNode()){const node=walker.currentNode;if(excludedText(node))continue;const current=node.nodeValue;if(!originals.has(node)||current!==lastValues.get(node))originals.set(node,current);const output=translate(originals.get(node));lastValues.set(node,output);if(current!==output)node.nodeValue=output}document.querySelectorAll('[placeholder],[aria-label]').forEach(el=>{if(el.closest('#rows,#dlnaDevices'))return;let record=attrOriginals.get(el)||{};for(const attr of ['placeholder','aria-label'])if(el.hasAttribute(attr)){if(!record[attr])record[attr]=el.getAttribute(attr);const output=translate(record[attr]);if(output!==el.getAttribute(attr))el.setAttribute(attr,output)}attrOriginals.set(el,record)});document.documentElement.lang=language==='en'?'en':'zh-CN';const label=language==='en'?'中文':'English';if(document.getElementById('languageSwitch').textContent!==label)document.getElementById('languageSwitch').textContent=label}
 const languageStyle=document.createElement('style');languageStyle.textContent='header{gap:12px}header #server{margin-left:auto;min-width:0}#languageSwitch{position:static;flex-shrink:0;margin-left:auto;min-height:44px;padding:10px 16px;border:1px solid rgba(255,255,255,.18);border-radius:16px;background:rgba(255,255,255,.05);color:#dce8f7;backdrop-filter:blur(40px) saturate(180%);box-shadow:0 8px 24px rgba(3,7,18,.2),inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(2,6,16,.25)}header #server+#languageSwitch{margin-left:0}#languageSwitch:hover{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}#languageSwitch:focus-visible{outline:2px solid #e4b863;outline-offset:3px}@media(max-width:760px){header{flex-wrap:wrap}header #server{order:3;flex-basis:100%;max-width:100%;margin-left:0}header #server+#languageSwitch{margin-left:auto}}';document.head.append(languageStyle);
