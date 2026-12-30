@@ -61,7 +61,12 @@ static class MediaFormats
         var extension = Path.GetExtension(path).ToLowerInvariant();
         return category == "音乐" || category == "电影" && extension is not (".iso" or ".img" or ".bdmv") || includeImages && category == "照片";
     }
-    public static bool IsVideo(string path) => CategoryFor(path) == "电影" && IsPlayable(path) && TryGetContentType(path, out _);
+    public static bool IsVideoExtension(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return Categories.GetValueOrDefault(ext) == "电影" && ext is not (".iso" or ".img" or ".bdmv") && TryGetContentType(path, out _);
+    }
+    public static bool IsVideo(string path) => IsVideoExtension(path) && !Directory.Exists(path);
     public static bool IsSubtitle(string path) => SubtitleExtensions.Contains(Path.GetExtension(path));
     public static string SubtitleContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediaHub · 预览任务</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/downloads.css">
+<style>
+.hero,.controls,.pager,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hero{margin:0 0 20px}.summary{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;margin-bottom:18px}
+.summary section{padding:24px;min-width:0}.line b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.summary p{margin:10px 0 0;overflow-wrap:anywhere}.dot{color:var(--gold)}
+progress{width:100%;height:9px;accent-color:var(--gold);border:0;display:block;margin:18px 0 10px;border-radius:16px;overflow:hidden;background:#ffffff15}
+progress::-webkit-progress-bar{background:#ffffff15}progress::-webkit-progress-value{background:var(--gold);border-radius:16px}
+#list{margin-top:18px}.row{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(110px,16%) 132px;gap:20px;padding:18px 0;border-top:1px solid #ffffff20}
+.row h2{font-size:15px;font-weight:600;margin:0 0 6px;overflow-wrap:anywhere}
+.row button{justify-self:end;font-size:14px}.state{color:#edcc8a;font-size:14px}.row[data-state=ready] .state{color:var(--muted)}
+.row p{margin:5px 0 0}.pager{justify-content:center}.filters nav button{font-size:14px;padding:10px 12px}
+[hidden]{display:none!important}#connection:empty{display:none}#empty{text-align:center;padding:34px 0}
+@media(max-width:760px){.summary{grid-template-columns:1fr;gap:12px}.summary section,.workspace{padding:18px}.row{grid-template-columns:minmax(0,1fr) auto;gap:10px}.row>div:first-child{grid-column:1/-1}.hero button{padding:9px 12px;font-size:14px}.filters nav button{padding:8px 10px}.line b{font-size:20px}header{gap:10px}header strong{display:none}}
+</style>
+</head>
+<body>
+<header><a href="/">← 媒体库</a><strong>MEDIAHUB / PREVIEWS</strong></header>
+<main>
+<div class="hero"><div><p class="eyebrow">MIDNIGHT CINEMA</p><h1>预览任务</h1></div>
+<div class="controls"><button id="retryAll" disabled>重试全部失败项</button><button class="primary" id="toggle" disabled>暂停队列</button></div></div>
+<p id="connection" role="status"></p>
+<div class="summary">
+<section class="glass"><div class="line"><span id="mode" class="dot">正在连接</span><b id="ratio">—</b></div>
+<progress id="overall" aria-label="预览完成进度"></progress>
+<p id="now" class="download-user-content"></p><p id="stage" class="muted"></p>
+<progress hidden id="frames" max="16" aria-label="拼图进度"></progress></section>
+<section class="glass"><div class="line"><span class="muted">磁盘缓存</span><b id="size">—</b></div>
+<p><span id="files">—</span> JPEG</p><p class="muted"><span>内存缓存</span> · <span id="ram">—</span> / 32 MiB</p></section>
+</div>
+<section class="glass workspace">
+<div class="filters"><nav aria-label="预览状态" id="filters"></nav>
+<input type="search" id="searchTasks" aria-label="搜索影片" placeholder="搜索影片"></div>
+<div id="list"></div><p class="muted" id="empty" hidden>暂无匹配任务</p>
+<div id="pager" class="pager" hidden><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div>
+</section>
+</main>
+<template id="entry"><article class="row"><div><h2 class="download-user-content"></h2><span class="kind muted"></span><p class="reason muted"></p></div><span class="state"></span><button></button></article></template>
+<div id="notice" role="alert"></div>
+<script src="/i18n.js"></script><script src="/previews.js"></script>
+</body></html>

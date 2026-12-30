@@ -18,8 +18,10 @@ sealed class VirtualFileSystem : FileSystemBase, IDisposable
     public bool IsMounted => host is not null;
     public string? Error { get; private set; }
     public static VirtualFileSystem? Current { get; private set; }
-    public VirtualFileSystem()
+    readonly VideoPreview previews;
+    public VirtualFileSystem(VideoPreview previews)
     {
+        this.previews = previews;
         ReloadPermissions();
         Current = this;
     }
@@ -117,6 +119,7 @@ sealed class VirtualFileSystem : FileSystemBase, IDisposable
     {
         transferred = 0; if (desc is not FileStream stream) return STATUS_FILE_IS_A_DIRECTORY;
         if (offset > long.MaxValue || length > 16 * 1024 * 1024) return STATUS_INVALID_PARAMETER;
+        previews.NoteRead();
         try { var data = new byte[length]; var count = RandomAccess.Read(stream.SafeFileHandle, data, (long)offset); Marshal.Copy(data, 0, buffer, count); transferred = (uint)count; return count == 0 ? STATUS_END_OF_FILE : STATUS_SUCCESS; }
         catch { return STATUS_IO_DEVICE_ERROR; }
     }

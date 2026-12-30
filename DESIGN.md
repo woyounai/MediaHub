@@ -129,15 +129,33 @@ English: The local script deletes `artifacts/verified` before republishing. CI c
 
 English: Web assets are copied into `artifacts/verified` during publish. After frontend edits, rerun the local publish script and restart the app, or the running website will continue serving the previous published assets.
 
+## 预览任务管理与独立影厅 / Preview management and standalone theater
+
+中文：PreviewManagement.cs 提供带 API Key 校验的 /api/previews 状态与操作接口。previews.html 按索引文件和预览种类展示任务，每页 30 条，前台约每 1.6 秒轮询。暂停和失败状态仅保留在当前进程中。手动暂停与前台让行分别记录。重新生成跳过缓存检查，成功后才替换旧图。磁盘用量包含 Previews 中所有 JPEG，内存用量取 MemoryCache 估算值。
+
+English: PreviewManagement.cs exposes authenticated status and control routes at /api/previews. previews.html lists 30 tasks per page by indexed file and preview kind and polls about every 1.6 seconds while visible. Pause and failure state are process-local. Manual pauses and foreground deferral are tracked separately. Regeneration bypasses cache checks and replaces existing images only on success. Disk usage includes all JPEGs in Previews. Memory usage is the MemoryCache estimate.
+
+中文：桌面端用新标签页打开 player.html，URL 仅携带索引 ID。auditorium.js 通过认证接口读取文件信息和嵌入程序的 AI 生成的星空顶暗场影厅背景 Assets/Auditorium.png。auditorium.css 按 1671×941 等比放大背景并限制边缘裁切，超出安全裁切范围的窗口用柔化背景补齐。视频按原图内银幕边界定位。播放器按原比例适配银幕，窗口模式下让溢光透过银幕内剩余空间。桌面影厅在视频背后叠加柔和溢光，最多每 330 毫秒从现有视频采样一次，缩小到 16×8 后平滑并模糊。减少动态效果时仅保留静态光晕。宽度不超过 760px、粗指针或不支持悬停的设备沿用媒体库内的弹层。两个入口共用 player.js、player.css、播放票据与前台让行逻辑。
+
+English: Desktop playback opens player.html in a new tab with only the index ID in its URL. auditorium.js retrieves file metadata and the embedded AI-generated dark theater backdrop with a star ceiling Assets/Auditorium.png through authenticated routes. auditorium.css scales the 1671×941 image proportionally, limits edge cropping to keep the screen visible and extends a blurred backdrop to the viewport edges. The player follows the screen bounds in the original image. Video fits the screen at its original aspect ratio, with ambient spill visible in unused screen space in windowed mode. The desktop theater layers soft light behind the video, sampling at most once every 330 ms and smoothing and blurring a 16×8 copy. Reduced motion keeps only the static halo. Devices up to 760px wide, with a coarse primary pointer or without hover retain the library dialog. Both use player.js, player.css, stream tickets and foreground deferral.
+
 ## 界面风格 / Interface style
 
-中文：「午夜影院」使用 cinema.css，卡片与列表共享选择、筛选和文件操作。浏览器用 mh_view 保存视图。详情页等待 400 毫秒再请求 ?sheet=1，未命中时返回 202，每秒轮询。VideoPreview 后台服务有 8 个排队位置，按索引 ID、路径、大小和修改时间合并请求。单独串行生成 1920×1080 的 4×4 JPEG，ffprobe 获取时长，FFmpeg 低优先级分段定位，时间标记为取样位置。任务限时 60 秒，无轮询超过 5 秒后在下一次取帧前停止。拼图独立使用 32 MiB 内存缓存，成功缓存 30 分钟，失败缓存 1 分钟。
+中文：「午夜影院」使用 cinema.css。卡片与列表共享操作，mh_view 保存视图。原生 dialog 承载网页播放器，桌面影厅默认收起上下栏，交互后静置 3 秒再次收起，设置展开或键盘焦点可见时保留控件。播放期间每 4 秒通过带密钥的 /api/player/active 提示后台让行，保留 6 秒余量。串流、文件与索引操作在请求期间暂停预览，WinFsp 读操作延后取帧 3 秒。
 
-English: Midnight Cinema uses cinema.css. Cards and lists share selection, filters and actions. The browser stores the view in mh_view. Details wait 400 ms before requesting ?sheet=1 and poll once per second after a 202 response. VideoPreview queues up to eight jobs and coalesces requests by ID, path, size and modification time. A single background worker builds a 1920×1080 four-by-four JPEG using ffprobe duration and low-priority FFmpeg seeks. Labels show sample positions. Jobs time out after 60 seconds and stop before the next frame after five seconds without polling. A separate 32 MiB memory cache stores sheets for 30 minutes and failures for one minute.
+中文：VideoPreview.cs 按点击详情、可见封面、新索引、存量补图的次序串行运行，按索引 ID 和类型去重。高优先级请求可取消低优先级任务并将其重新排队。启动后按 ID 每批扫描 64 条，扫描结束 10 分钟后复查。接口未命中返回 202。FFmpeg 使用低优先级单解码线程，封面限时 15 秒，1920×1080 的 4×4 拼图限时 90 秒。ffprobe 读取时长，各格标记取样位置。
 
-中文：卡片和列表按可视范围加载单帧封面。/api/items/{id}/preview 通过 API Key 验证后按索引 ID 查询路径，使用 PathGuard 并排除未完成下载。VideoPreview.cs 仅允许 FFmpeg 读取本地白名单格式，从开头最多 24 帧中选择代表帧输出 JPEG。最多并发两次提取，每次限时 12 秒。按路径、大小和修改时间在内存缓存，容量 32 MiB，响应禁止存储。
+中文：PreviewCache.cs 以索引 ID、类型和路径、大小、修改时间的摘要命名 JPEG，写入用户数据目录 Previews 并原子替换。排除该目录的索引，清理过期版本和孤立文件。缓存盘剩余不足 1 GiB 时不写新图，内存缓存上限 32 MiB，成功保留 30 分钟，失败保留 10 分钟。
 
-English: Cards and lists load single-frame covers near the viewport. After API key validation, /api/items/{id}/preview resolves the indexed path by ID, applies PathGuard and excludes incomplete downloads. VideoPreview.cs restricts FFmpeg to local files and approved formats, selecting a representative JPEG from up to 24 opening frames. Two extractions can run concurrently with a 12-second limit each. A 32 MiB memory cache uses path, size and modification time as the key. Responses specify no-store.
+English: Midnight Cinema uses cinema.css. Cards and lists share actions, and mh_view stores the view. A native dialog hosts playback. Desktop bars start hidden and hide again after three idle seconds unless settings or keyboard focus are visible. During playback the authenticated /api/player/active signal runs every four seconds and defers previews for six seconds. Streaming, file and indexing requests suspend preview work. WinFsp reads defer decoding for three seconds.
+
+English: VideoPreview.cs runs one job at a time, prioritizing selected sheets, visible covers, newly indexed videos and library backfill in that order. It deduplicates by ID and type and requeues preempted work. Startup scans run in batches of 64 by ID and repeat ten minutes after completion. Cache misses return 202. Low-priority FFmpeg uses one decoder thread with a 15-second limit for covers and 90 seconds for 1920×1080 four-by-four sheets. ffprobe provides duration. Labels mark sample positions.
+
+English: PreviewCache.cs names JPEGs by ID, type and a digest of path, size and modification time. It atomically replaces files in the user data Previews folder, excludes it from indexing and prunes obsolete versions and orphan files. New disk writes stop below 1 GiB free space. A 32 MiB memory cache retains successful results for 30 minutes and failures for ten minutes.
+
+中文：卡片和列表按可视范围加载单帧封面。/api/items/{id}/preview 通过 API Key 验证后按索引 ID 查询路径，使用 PathGuard 并排除未完成下载。VideoPreview.cs 仅允许 FFmpeg 读取本地白名单格式，先从片头最多 24 帧中选取 JPEG 封面。若画面缺失或近黑，按时长的 20%、50%、75% 依次尝试，长视频优先使用附近关键帧。均失败时保留格式占位。此策略不影响带时间标记的拼图。响应禁止存储。
+
+English: Cards and lists load single-frame covers near the viewport. After API key validation, /api/items/{id}/preview resolves the indexed path by ID, applies PathGuard and excludes incomplete downloads. VideoPreview.cs restricts FFmpeg to local files and approved formats, selecting a JPEG from up to 24 opening frames. Missing or nearly black covers trigger retries at 20%, 50% and 75% of the duration, allowing nearby keyframes on long videos. If all fail, the format placeholder remains. Timed sheets retain accurate seeking. Responses specify no-store.
 
 中文：媒体库表格使用固定列布局，名称和原始路径单行省略，悬停显示完整内容；选中行后的详情仍显示全文。语言切换按钮置于顶部栏内，使用透明玻璃样式与可见键盘焦点，不再固定悬浮遮挡内容。
 

@@ -1,5 +1,26 @@
 (() => {
 const pairs = {
+'预览任务':'Preview tasks','暂停队列':'Pause queue','继续队列':'Resume queue','重试全部失败项':'Retry all failed',
+'队列已暂停':'Queue paused','队列空闲':'Queue idle','正在为播放或文件操作让行':'Waiting for playback or file operations',
+'继续队列后恢复生成':'Resume the queue to generate previews','空闲后自动继续':'Resumes automatically when idle',
+'每部影片包含封面和拼图两项任务':'Each video has a cover and a contact sheet.',
+'预览完成进度':'Preview completion','拼图进度':'Sheet progress','磁盘缓存':'Disk cache','内存缓存':'Memory cache',
+'预览状态':'Preview status','搜索影片':'Search videos','生成中':'Generating','待检查':'Pending check',
+'生成失败':'Failed','原文件不可用':'Source unavailable','未能提取有效画面':'No usable frames','预览生成超时':'Preview timed out',
+'视频封面':'Cover','16 宫格':'Contact sheet','正在选帧':'Selecting a frame','手动重建':'Manual rebuild',
+'重新生成':'Regenerate','下一页':'Next','上一页':'Previous','任务已变化，请刷新后重试。':'Task changed. Refresh and try again.',
+'无法读取预览任务。':'Could not load preview tasks.','正在打开影片…':'Opening video…','午夜影院':'Midnight Cinema',
+'无法打开影片，请返回媒体库重试。':'Cannot open video. Return to the library and try again.',
+'请从媒体库选择影片。':'Select a video in the library.',
+'播放设置':'Settings',
+'浏览器无法切换内嵌音轨。文本字幕可按需加载。':'This browser cannot switch embedded audio tracks. You can still load text subtitles.',
+'浏览器支持音轨切换。':'This browser supports audio track switching.',
+'浏览器音轨映射不可用。':'Audio track mapping is unavailable.',
+'音轨已切换。':'Audio track changed.','字幕设置已应用。':'Subtitle settings applied.',
+'正在提取字幕…':'Extracting subtitles…','未找到同名字幕。':'No matching subtitle file.',
+'已匹配字幕：':'Matched subtitles: ','MKV 字幕':'MKV subtitles',
+'当前浏览器不支持 MPEG-TS 媒体源扩展。':'This browser does not support MPEG-TS Media Source Extensions.',
+'MPEG-TS 播放错误：':'MPEG-TS playback error: ',
 '放大预览':'Enlarge preview','后台生成 16 张截图中…':'Generating 16 frames in the background…','预览不可用':'Preview unavailable','点击放大 · 16 张截图':'Enlarge · 16 frames','原始尺寸':'Actual size','适应窗口':'Fit to window',
 '媒体库':'Media library','卡片':'Cards','列表':'List','文件与批量操作':'File and batch actions','全选':'Select all','没有匹配的文件':'No matching files',
 '视频预览':'Video preview',
@@ -44,7 +65,7 @@ let language=localStorage.getItem('mh_language')||'zh';
 const keys=Object.keys(pairs).sort((a,b)=>b.length-a.length), pattern=new RegExp(keys.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
 const translate=value=>language==='en'?value.replace(pattern,key=>pairs[key]):value;
 const originals=new WeakMap(),lastValues=new WeakMap(),attrOriginals=new WeakMap();
-const excluded='#mergeFiles,.download-user-content,#dName,#dPath,#dDescription,#dlnaFile,#localPlayerTitle,#displayNamePath,#dlnaDevices,#sharePermissionRows span,#shareUserOptions,script,style';
+const excluded='#theaterTime,#mergeFiles,.download-user-content,#dName,#dPath,#dDescription,#dlnaFile,#localPlayerTitle,#displayNamePath,#dlnaDevices,#sharePermissionRows span,#shareUserOptions,script,style';
 function excludedText(node){const parent=node.parentElement;if(!parent||parent.closest(excluded))return true;const td=parent.closest('td');if(td&&td.parentElement?.parentElement?.id==='rows'){const i=Array.from(td.parentElement.children).indexOf(td);if(i===2||i===3)return true}return false}
 function render(){const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(walker.nextNode()){const node=walker.currentNode;if(excludedText(node))continue;const current=node.nodeValue;if(!originals.has(node)||current!==lastValues.get(node))originals.set(node,current);const output=translate(originals.get(node));lastValues.set(node,output);if(current!==output)node.nodeValue=output}document.querySelectorAll('[placeholder],[aria-label]').forEach(el=>{if(el.closest('#rows,#dlnaDevices'))return;let record=attrOriginals.get(el)||{};for(const attr of ['placeholder','aria-label'])if(el.hasAttribute(attr)){if(!record[attr])record[attr]=el.getAttribute(attr);const output=translate(record[attr]);if(output!==el.getAttribute(attr))el.setAttribute(attr,output)}attrOriginals.set(el,record)});document.documentElement.lang=language==='en'?'en':'zh-CN';const label=language==='en'?'中文':'English';if(document.getElementById('languageSwitch').textContent!==label)document.getElementById('languageSwitch').textContent=label}
 const languageStyle=document.createElement('style');languageStyle.textContent='header{gap:12px}header #server{margin-left:auto;min-width:0}#languageSwitch{position:static;flex-shrink:0;margin-left:auto;min-height:44px;padding:10px 16px;border:1px solid rgba(255,255,255,.18);border-radius:16px;background:rgba(255,255,255,.05);color:#dce8f7;backdrop-filter:blur(40px) saturate(180%);box-shadow:0 8px 24px rgba(3,7,18,.2),inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(2,6,16,.25)}header #server+#languageSwitch{margin-left:0}#languageSwitch:hover{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}#languageSwitch:focus-visible{outline:2px solid #e4b863;outline-offset:3px}@media(max-width:760px){header{flex-wrap:wrap}header #server{order:3;flex-basis:100%;max-width:100%;margin-left:0}header #server+#languageSwitch{margin-left:auto}}';document.head.append(languageStyle);

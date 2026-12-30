@@ -40,7 +40,11 @@ The script stops the previous process, publishes to `artifacts/verified` and sta
 
 ### Index and manage files
 
-The library opens in Midnight Cinema card view. Switch to List if preferred. Your browser remembers the view. Expand File and batch actions to upload or manage files. Select a video card or row to generate a sheet of 16 timestamped frames from across the video in the background. Keep browsing while it loads. Click the sheet in File details to enlarge it and choose Actual size to pan. Short clips may repeat frames. Missing duration information or decoding errors can prevent a preview.
+The library opens in Midnight Cinema card view. Switch to List if preferred. Your browser remembers the view. Expand File and batch actions to upload or manage files.
+
+The server generates covers and timestamped 16-frame sheets after indexing and fills gaps at startup. Select a video to prioritize its sheet. Open the sheet and choose Actual size to pan. Playback and file operations can delay pending previews. Short clips may repeat frames. Missing duration information or decoding errors can prevent a sheet.
+
+Previews persist across restarts in `%LOCALAPPDATA%\MediaHub\Previews` under the server user account. Changes to path, size or modification time trigger regeneration. After removing an index entry, old images are deleted during background cleanup. Protect this folder because it contains frames from your videos.
 
 - Choose Browse server files and index files or folders. Folder indexing can be recursive. Indexing does not copy or move originals.
 - Upload files copies client files into the current server directory. Use the file browser to index files already on the server.
@@ -73,9 +77,17 @@ Click “View transcode progress” after submission or open “Transcode center
 
 To create a dedicated share account, run `net user mediahub * /add` in an administrator terminal, set its password, then grant access in the web interface.
 
+### Preview tasks
+
+Open Administration → Preview tasks. Search by title or filter by state. Covers and 16-frame sheets count separately. Check queue positions, current frame progress, disk usage and estimated memory usage. Disk totals include old images awaiting cleanup and refresh at most once every five seconds.
+
+- Pause queue stops decoding. Resume queue restarts scheduling. Resume individually paused tasks separately. Interrupted sheets start over. Closing the page leaves tasks running. Restarting the server clears manual pauses.
+- Retry a failed item or all failures. Regenerate prioritizes the selected cover or sheet and keeps the old image until the replacement succeeds. Refresh an open library to see new images.
+
 ### Playback
 
-- Play locally opens a compatible player on Android, installed VLC on iPhone/iPad, or downloads an M3U playlist for the associated desktop player. You can also paste the stream URL into another player. URLs expire after 12 hours.
+- Use the cover play button or Play locally to open the theater player. Desktop browsers open a dark auditorium in a new tab with the video on the cinema screen and the toolbar hidden by default. Allow new tabs for MediaHub if blocked. Phones, touch devices and narrow windows keep the in-page player. During playback the top and bottom bars hide after about three seconds of inactivity. Move the pointer, tap or use the keyboard to reveal them. Escape closes settings first, then the player.
+- Open Settings to select available MKV audio and subtitle tracks, download an M3U or copy the stream URL for an external player. Stream URLs expire after 12 hours.
 - Remote DLNA playback scans for receivers and sends playback to the selected device. Discovery runs on the server. Receivers must be on the server LAN, have DLNA reception enabled and be able to reach the server port.
 - Playback reads original files without transcoding. Format support depends on the player or TV.
 

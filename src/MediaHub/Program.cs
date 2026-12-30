@@ -26,6 +26,7 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 20L * 1024 *
 builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 20L * 1024 * 1024 * 1024);
 builder.Services.AddSingleton<AppPaths>();
 builder.Services.AddSingleton<MediaDb>();
+builder.Services.AddSingleton<PreviewCache>();
 builder.Services.AddSingleton<VideoPreview>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<VideoPreview>());
 builder.Services.AddSingleton<TranscodeService>();
@@ -48,6 +49,7 @@ var port = int.TryParse(Environment.GetEnvironmentVariable("MEDIAHUB_PORT"), out
 DlnaService.Map(app, port);
 MatroskaTracks.Map(app);
 TranscodeService.Map(app);
+VideoPreview.Map(app);
 SharePermissions.Map(app);
 DownloadService.Map(app);
 app.Urls.Clear();
@@ -71,7 +73,22 @@ app.Use(async (ctx, next) =>
             return;
         }
     }
-    await next();
+    var path = ctx.Request.Path;
+    bool mutation = path.StartsWithSegments("/api/index") || path.StartsWithSegments("/api/files") ||
+                    path.StartsWithSegments("/api/automation/watches");
+    if (mutation || path.StartsWithSegments("/dlna/media") || path.StartsWithSegments("/player/mkv") ||
+        path.StartsWithSegments("/api/player") || path.StartsWithSegments("/api/dlna/play") || oneTimeDownloadTicket)
+    {
+        await ctx.RequestServices.GetRequiredService<VideoPreview>()
+            .WithForegroundAsync(() => next(), mutation && !HttpMethods.IsGet(ctx.Request.Method));
+    }
+    else await next();
+});
+
+app.MapPost("/api/player/active", (VideoPreview previews) =>
+{
+    previews.NoteRead(6000);
+    return Results.NoContent();
 });
 
 app.MapGet("/api/health", () => Results.Ok(new { ok = true, app = "MediaHub", version = "0.1.0" }));
@@ -109,8 +126,26 @@ app.MapGet("/api/config", (HttpContext context) => Results.Ok(new
 app.MapGet("/api/items", (string? search, string? category) =>
     Results.Ok(new { items = db.SearchItems(search ?? "", category ?? ""), count = db.CountItems() }));
 
+app.MapGet("/api/player/auditorium", (HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "private, no-store";
+    var photo = typeof(AppPaths).Assembly.GetManifestResourceStream("MediaHub.Auditorium.png");
+    return photo == null ? Results.NotFound() : Results.Stream(photo, "image/png");
+});
+
+app.MapGet("/api/items/{id:long}/player", (long id) =>
+{
+    using var connection = db.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = "SELECT Path,Name FROM Items WHERE Id=$id AND IsDirectory=0";
+    command.Parameters.AddWithValue("$id", id);
+    using var row = command.ExecuteReader();
+    if (!row.Read()) return Results.NotFound();
+    return Results.Ok(new { path = row.GetString(0), name = row.GetString(1) });
+});
+
 app.MapGet("/api/items/{id:long}/preview", (long id, HttpContext context, VideoPreview previews) =>
-    previews.GetAsync(id, context, app.Lifetime.ApplicationStopping));
+    previews.Get(id, context));
 
 app.MapGet("/api/browse", (string? path) =>
 {
@@ -616,7 +651,7 @@ static class FileIndexer
     {
         var count = 0;
         var full = Path.GetFullPath(path);
-        if (MatroskaMerge.IsTemporary(full)) throw new InvalidOperationException("不能索引临时文件。");
+        if (PreviewCache.IsCache(full) || MatroskaMerge.IsTemporary(full)) throw new InvalidOperationException("不能索引临时文件。");
         if (DownloadService.IsIncompletePath(full)) throw new InvalidOperationException("下载尚未完成，不能索引临时文件。");
         if (File.Exists(full)) { db.Upsert(full); return 1; }
         if (!Directory.Exists(full)) throw new FileNotFoundException("路径不存在。", full);
@@ -634,7 +669,7 @@ static class FileIndexer
             {
                 try
                 {
-                    if (DownloadService.IsIncompletePath(child) || MatroskaMerge.IsTemporary(child)) continue;
+                    if (PreviewCache.IsCache(child) || DownloadService.IsIncompletePath(child) || MatroskaMerge.IsTemporary(child)) continue;
                     var attr = File.GetAttributes(child);
                     if ((attr & FileAttributes.ReparsePoint) != 0) continue;
                     db.Upsert(child); count++;
@@ -730,7 +765,7 @@ sealed class MediaDb
     public void Upsert(string path)
     {
         path = System.IO.Path.GetFullPath(path);
-        if (DownloadService.IsIncompletePath(path) || MatroskaMerge.IsTemporary(path)) return;
+        if (PreviewCache.IsCache(path) || DownloadService.IsIncompletePath(path) || MatroskaMerge.IsTemporary(path)) return;
         var isDir = Directory.Exists(path);
         var info = isDir ? (FileSystemInfo)new DirectoryInfo(path) : new FileInfo(path);
         if (!info.Exists) return;
@@ -740,7 +775,7 @@ sealed class MediaDb
         INSERT INTO Items(Path,Name,Category,IsDirectory,Size,ModifiedUtc,IndexedUtc)
         VALUES($p,$n,$cat,$d,$s,$m,$i)
         ON CONFLICT(Path) DO UPDATE SET Name=$n,Category=$cat,IsDirectory=$d,Size=$s,ModifiedUtc=$m,IndexedUtc=$i
-        WHERE Items.Size<>$s OR Items.ModifiedUtc<>$m OR Items.IsDirectory<>$d OR Items.Category<>$cat;
+        WHERE Items.Size<>$s OR Items.ModifiedUtc<>$m OR Items.IsDirectory<>$d OR Items.Category<>$cat RETURNING Id;
         """;
         using var nameCommand = c.CreateCommand();
         nameCommand.CommandText = "SELECT Name FROM DisplayNames WHERE Path=$p";
@@ -752,7 +787,11 @@ sealed class MediaDb
         cmd.Parameters.AddWithValue("$cat", categoryCommand.ExecuteScalar() as string ?? FileIndexer.CategoryFor(path)); cmd.Parameters.AddWithValue("$d", isDir ? 1 : 0);
         cmd.Parameters.AddWithValue("$s", size); cmd.Parameters.AddWithValue("$m", info.LastWriteTimeUtc.ToString("O"));
         cmd.Parameters.AddWithValue("$i", DateTime.UtcNow.ToString("O"));
-        if (cmd.ExecuteNonQuery() > 0) SmbPublisher.RequestPublish();
+        if (cmd.ExecuteScalar() is long id)
+        {
+            SmbPublisher.RequestPublish();
+            if (!isDir && MediaFormats.IsVideoExtension(path)) VideoIndexed?.Invoke(id);
+        }
     }
     public List<object> SearchItems(string search, string category, bool all = false)
     {
@@ -769,6 +808,20 @@ sealed class MediaDb
         }
         return list;
     }
+    public event Action<long>? VideoIndexed;
+
+    public List<(long Id, string Path)> PreviewCandidates(long after)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT Id,Path FROM Items WHERE Id>$after AND IsDirectory=0 ORDER BY Id LIMIT 64";
+        cmd.Parameters.AddWithValue("$after", after);
+        using var reader = cmd.ExecuteReader();
+        var batch = new List<(long, string)>();
+        while (reader.Read()) batch.Add((reader.GetInt64(0), reader.GetString(1)));
+        return batch;
+    }
+
     public string? GetVideoPath(long id)
     {
         using var c = Open();
@@ -829,6 +882,7 @@ sealed class MediaDb
             cmd.CommandText = "UPDATE Items SET Path=$new,Name=COALESCE((SELECT Name FROM DisplayNames WHERE Path=$p),$n) WHERE Id=$id"; cmd.ExecuteNonQuery();
             foreach (var table in new[] { "CategoryOverrides", "Descriptions", "DisplayNames" }) { cmd.CommandText = $"UPDATE {table} SET Path=$new WHERE Path=$p"; cmd.ExecuteNonQuery(); }
             transaction.Commit();
+            if (MediaFormats.IsVideoExtension(destination)) VideoIndexed?.Invoke(id);
         }
         catch { File.Move(destination, oldPath); throw; }
         return oldPath;
