@@ -26,6 +26,14 @@ The script stops the previous process, publishes to `artifacts/verified` and sta
 
 ## Usage
 
+### Appearance
+
+- Animated backgrounds are on by default for all four themes. To keep your theme with a static background, open **Theme**, turn off **Animated background** and click **Apply**. **Reset to default** turns animation back on. Backgrounds stay still when the system requests reduced motion.
+- You can also switch themes at the top right of Downloads and Transcodes. Midnight Cinema uses wide task cards. Obsidian puts filters on the left on wide screens. Nebula places cards side by side when space allows. Amber Theater uses ticket dividers and segmented progress bars.
+- In the library's card view, Midnight Cinema uses wide covers. Obsidian puts file details beside each cover. Nebula uses inset covers and moves categories to the top on desktop. Amber Theater centers the heading and uses ticket-style cards.
+- Click **Theme** next to the language button at the top right (the palette icon on narrow screens). Select Midnight Cinema, Obsidian, Nebula or Amber Theater to preview it. Click **Apply** to save, or click **Cancel** or press Esc to discard the preview. To restore Midnight Cinema, click **Reset to default** and then **Apply**.
+- The library, downloads, transcodes and preview tasks share the theme in the same browser on the same site. Choose the desktop player's theater separately in playback settings.
+
 ### Download center
 
 - Open Downloads to add HTTP, HTTPS, FTP or magnet URLs, or upload a `.torrent` file up to 8 MB. Portable engines are included in the complete package; Motrix, Node.js, Docker and FFmpeg installation is unnecessary. Source startup downloads pinned versions and verifies SHA-256 checksums.
@@ -87,6 +95,7 @@ Open Administration → Preview tasks. Search by title or filter by state. Cover
 ### Playback
 
 - Use the cover play button or Play locally to open the theater player. Desktop browsers open a dark auditorium in a new tab with the video on the cinema screen and the toolbar hidden by default. Allow new tabs for MediaHub if blocked. Phones, touch devices and narrow windows keep the in-page player. During playback the top and bottom bars hide after about three seconds of inactivity. Move the pointer, tap or use the keyboard to reveal them. Escape closes settings first, then the player.
+- On desktop, open Settings → Theater style to switch between Starlight, Art Deco, Aurora and Pure black without interrupting playback. The browser remembers your choice. Pure black hides the backdrop and disables ambient light.
 - Open Settings to select available MKV audio and subtitle tracks, download an M3U or copy the stream URL for an external player. Stream URLs expire after 12 hours.
 - Remote DLNA playback scans for receivers and sends playback to the selected device. Discovery runs on the server. Receivers must be on the server LAN, have DLNA reception enabled and be able to reach the server port.
 - Playback reads original files without transcoding. Format support depends on the player or TV.

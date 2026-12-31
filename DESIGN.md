@@ -135,11 +135,31 @@ English: Web assets are copied into `artifacts/verified` during publish. After f
 
 English: PreviewManagement.cs exposes authenticated status and control routes at /api/previews. previews.html lists 30 tasks per page by indexed file and preview kind and polls about every 1.6 seconds while visible. Pause and failure state are process-local. Manual pauses and foreground deferral are tracked separately. Regeneration bypasses cache checks and replaces existing images only on success. Disk usage includes all JPEGs in Previews. Memory usage is the MemoryCache estimate.
 
-中文：桌面端用新标签页打开 player.html，URL 仅携带索引 ID。auditorium.js 通过认证接口读取文件信息和嵌入程序的 AI 生成的星空顶暗场影厅背景 Assets/Auditorium.png。auditorium.css 按 1671×941 等比放大背景并限制边缘裁切，超出安全裁切范围的窗口用柔化背景补齐。视频按原图内银幕边界定位。播放器按原比例适配银幕，窗口模式下让溢光透过银幕内剩余空间。桌面影厅在视频背后叠加柔和溢光，最多每 330 毫秒从现有视频采样一次，缩小到 16×8 后平滑并模糊。减少动态效果时仅保留静态光晕。宽度不超过 760px、粗指针或不支持悬停的设备沿用媒体库内的弹层。两个入口共用 player.js、player.css、播放票据与前台让行逻辑。
+中文：桌面端用新标签页打开 player.html，URL 仅携带索引 ID。auditorium.js 通过认证接口读取文件信息和嵌入程序的 AI 生成影厅背景。服务端仅允许星空、复古和极光三种背景资源。浏览器按需读取所选图片，解码成功后替换背景并将选择保存到 mh_hall。纯黑模式不加载图片，隐藏溢光并让播放器占满窗口。切换风格复用当前视频元素和票据。auditorium.css 按 1671×941 等比放大背景并限制边缘裁切，超出安全裁切范围的窗口用柔化背景补齐。视频按原图内银幕边界定位。播放器按原比例适配银幕，窗口模式下让溢光透过银幕内剩余空间。桌面影厅在视频背后叠加柔和溢光，最多每 330 毫秒从现有视频采样一次，缩小到 16×8 后平滑并模糊。减少动态效果时仅保留静态光晕。宽度不超过 760px、粗指针或不支持悬停的设备沿用媒体库内的弹层。两个入口共用 player.js、player.css、播放票据与前台让行逻辑。
 
-English: Desktop playback opens player.html in a new tab with only the index ID in its URL. auditorium.js retrieves file metadata and the embedded AI-generated dark theater backdrop with a star ceiling Assets/Auditorium.png through authenticated routes. auditorium.css scales the 1671×941 image proportionally, limits edge cropping to keep the screen visible and extends a blurred backdrop to the viewport edges. The player follows the screen bounds in the original image. Video fits the screen at its original aspect ratio, with ambient spill visible in unused screen space in windowed mode. The desktop theater layers soft light behind the video, sampling at most once every 330 ms and smoothing and blurring a 16×8 copy. Reduced motion keeps only the static halo. Devices up to 760px wide, with a coarse primary pointer or without hover retain the library dialog. Both use player.js, player.css, stream tickets and foreground deferral.
+English: Desktop playback opens player.html in a new tab with only the index ID in its URL. auditorium.js retrieves file metadata and the embedded AI-generated backdrops through authenticated routes. The server allows only Starlight, Art Deco and Aurora assets. The browser loads the chosen image on demand, swaps it after decoding and stores the selection in mh_hall. Pure black skips the image, disables ambient light and uses the whole window. Switching styles preserves the video element and stream ticket. auditorium.css scales the 1671×941 image proportionally, limits edge cropping to keep the screen visible and extends a blurred backdrop to the viewport edges. The player follows the screen bounds in the original image. Video fits the screen at its original aspect ratio, with ambient spill visible in unused screen space in windowed mode. The desktop theater layers soft light behind the video, sampling at most once every 330 ms and smoothing and blurring a 16×8 copy. Reduced motion keeps only the static halo. Devices up to 760px wide, with a coarse primary pointer or without hover retain the library dialog. Both use player.js, player.css, stream tickets and foreground deferral.
 
 ## 界面风格 / Interface style
+
+中文：动态背景偏好使用 localStorage 的 mh_theme_motion，默认开启，与主题一起预览、套用和同步。仅在开关开启且系统未要求减少动态效果时，themes.css 才创建两个固定定位的背景伪元素，以位移和透明度变化呈现光影。独立播放器不加载这些样式。
+
+English: The background motion preference defaults to on and uses mh_theme_motion in localStorage. It previews, applies and synchronizes with the theme. Only when enabled and reduced motion is off does themes.css create two fixed background pseudo-elements animated with transforms and opacity. The standalone player does not load these styles.
+
+中文：星云夜色的桌面网格顶部对齐，行距为 12px，避免文件较少时将视口剩余高度分配给导航行。
+
+English: The Nebula desktop grid aligns rows to the top with a 12px gap so short libraries leave extra space below the content.
+
+中文：下载与转码中心在 themes.css 后加载 centers.css，复用同一主题设置和原有任务节点。曜石极简在宽度超过 1050px 时将筛选移至左侧，星云夜色使用自适应网格。未知进度保留浏览器原生指示。主题切换不触发任务操作或重新请求队列。
+
+English: Downloads and Transcodes load centers.css after themes.css and share the theme preference and existing task elements. Obsidian puts filters on the left above 1050px. Nebula uses an adaptive grid. Unknown progress retains the native indicator. Changing themes neither triggers task operations nor requests a queue refresh.
+
+中文：themes.css 复用现有导航、文件行和任务控件。曜石极简按卡片区可用宽度调整横向卡片，星云夜色在 761px 及以上将导航横排，琥珀剧院使用居中标题与票根分隔线。卡片布局限定在 .cinema 内，切换主题保留列表视图和文件选择。
+
+English: themes.css reuses the existing navigation, file rows and task controls. Obsidian adapts horizontal tiles to the available grid width. Nebula places navigation across the top from 761px. Amber Theater uses centered headings and ticket dividers. Card rules stay within .cinema so theme changes preserve list view and file selection.
+
+中文：媒体库、下载、转码和预览任务页共用 themes.js 和 themes.css。首次绘制前，脚本从 localStorage 的 mh_theme 读取 midnight、onyx、nebula 或 amber，写入根元素的 data-theme。缺失或无效时使用 midnight。预览仅改变当前页，取消时恢复已保存的选择。套用后通过 storage 事件同步同源标签页，正在预览的页面保留临时效果。桌面播放器独立使用 mh_hall。
+
+English: The library, downloads, transcodes and preview tasks share themes.js and themes.css. Before first paint, the script reads mh_theme from localStorage and sets data-theme on the root element. It accepts midnight, onyx, nebula and amber, defaulting to midnight for missing or invalid values. Previews affect only the current page. Cancel restores the saved choice. Apply synchronizes same-origin tabs through storage events while preserving active previews. The desktop player uses mh_hall independently.
 
 中文：「午夜影院」使用 cinema.css。卡片与列表共享操作，mh_view 保存视图。原生 dialog 承载网页播放器，桌面影厅默认收起上下栏，交互后静置 3 秒再次收起，设置展开或键盘焦点可见时保留控件。播放期间每 4 秒通过带密钥的 /api/player/active 提示后台让行，保留 6 秒余量。串流、文件与索引操作在请求期间暂停预览，WinFsp 读操作延后取帧 3 秒。
 

@@ -16,6 +16,16 @@
 <body class="auditorium">
 <header><a href="/">← 媒体库</a></header>
 <p id="loadStatus" role="status">正在打开影片…</p>
+<template id="hallTemplate">
+<fieldset id="hallStyles">
+<legend>影厅风格</legend>
+<label><input type="radio" name="hall" value="stars" checked>星空影厅</label>
+<label><input type="radio" name="hall" value="deco">复古金幕</label>
+<label><input type="radio" name="hall" value="aurora">极光露天</label>
+<label><input type="radio" name="hall" value="black">纯黑放映</label>
+<p role="status" hidden></p>
+</fieldset>
+</template>
 <script src="/auditorium.js"></script>
 <script src="/player.js"></script>
 <script src="/i18n.js"></script>

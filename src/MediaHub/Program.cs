@@ -129,7 +129,15 @@ app.MapGet("/api/items", (string? search, string? category) =>
 app.MapGet("/api/player/auditorium", (HttpContext context) =>
 {
     context.Response.Headers.CacheControl = "private, no-store";
-    var photo = typeof(AppPaths).Assembly.GetManifestResourceStream("MediaHub.Auditorium.png");
+    var resource = context.Request.Query["style"].ToString() switch
+    {
+        "" or "stars" => "MediaHub.Auditorium.png",
+        "deco" => "MediaHub.Deco.png",
+        "aurora" => "MediaHub.Aurora.png",
+        _ => null
+    };
+    if (resource == null) return Results.NotFound();
+    var photo = typeof(AppPaths).Assembly.GetManifestResourceStream(resource);
     return photo == null ? Results.NotFound() : Results.Stream(photo, "image/png");
 });
 

@@ -1,0 +1,92 @@
+/* Shared by Downloads and Transcodes. Keep native progress for unknown durations. */
+.workspace .stats{flex-wrap:wrap;justify-content:flex-start;gap:8px}
+.workspace .stats button{margin:0}
+#speed{margin-right:auto}
+#speed,#taskCount,#counts,.task-progress,.metrics{font-variant-numeric:tabular-nums}
+#speed,#taskCount,#counts{color:var(--theme-text);font-weight:600}
+#connection{margin:12px 4px;font-size:13px;color:var(--theme-text);overflow-wrap:anywhere}
+#taskList,.workspace,.task>div,.job,.task,.intro>div,.dialog-head h2{min-width:0;overflow-wrap:anywhere}
+#taskList .task-actions{flex-wrap:wrap;overflow:visible;gap:6px}
+.task-actions button{overflow-wrap:anywhere}
+.workspace .filters nav button[aria-pressed=true]{background:var(--gold);color:#121314;border-color:var(--gold)}
+.workspace .status-pill{color:#f5d89c;background:#e4b86314;border:1px solid #e4b86354}
+.workspace .task-progress progress{flex:1;width:0;height:8px}
+.workspace progress[value]{appearance:none;border:0;border-radius:16px;background:#ffffff1a;overflow:hidden}
+.workspace progress[value]::-webkit-progress-bar{background:transparent}
+.workspace progress[value]::-webkit-progress-value{background:var(--bar-fill,var(--gold));border-radius:16px}
+.workspace progress[value]::-moz-progress-bar{background:var(--bar-fill,var(--gold));border-radius:16px}
+.workspace .task:has(.task-select:checked){box-shadow:inset 3px 0 var(--gold);background-color:#e4b86312}
+.workspace .task-select{margin:4px}
+.workspace #empty{margin:20px 0 0;border:1px dashed var(--theme-edge);border-radius:var(--theme-radius);background:#ffffff0d}
+dialog.glass .dialog-head{padding-bottom:12px;border-bottom:1px solid var(--theme-edge)}
+dialog.glass :is(input,select,textarea,button:not(.primary)){border-color:var(--theme-edge)}
+dialog.glass label{color:var(--theme-text)}
+@media(min-width:761px){
+ .workspace .task{grid-template-columns:28px minmax(0,1fr) minmax(170px,31%)}
+}
+
+/* Midnight Cinema */
+html[data-theme=midnight] .workspace{--bar-fill:linear-gradient(90deg,#cfa14d,#ffe3aa)}
+html[data-theme=midnight] #taskList article{
+ background:#ffffff0d;border:1px solid var(--theme-edge);padding:18px;border-radius:22px;margin-top:14px;box-shadow:var(--theme-shadow)
+}
+
+/* Obsidian uses a separate filter rail on desktop. */
+html[data-theme=onyx] .workspace :is(button,select,.import-label){padding:8px 12px;font-size:13px}
+html[data-theme=onyx] .workspace .task-progress progress{height:5px}
+html[data-theme=onyx] .workspace .task-actions{justify-content:flex-start}
+html[data-theme=onyx] .workspace .stats{margin-block:10px}
+html[data-theme=onyx] #taskList article{padding-inline:10px}
+html[data-theme=onyx] dialog.glass .dialog-head h2{font-size:19px}
+@media(min-width:1051px){
+ html[data-theme=onyx] .workspace{display:grid;grid-template-columns:184px minmax(0,1fr);column-gap:24px}
+ html[data-theme=onyx] .workspace>*{grid-column:2}
+ html[data-theme=onyx] .workspace .filters{
+  grid-column:1;grid-row:1/6;align-self:start;display:flex;flex-direction:column;
+  align-items:stretch;border-right:1px solid var(--theme-edge);padding-right:16px
+ }
+ html[data-theme=onyx] .filters nav{flex-direction:column}
+ html[data-theme=onyx] .filters nav button{text-align:left}
+ html[data-theme=onyx] #searchTasks{flex:none;width:100%}
+}
+
+/* Nebula */
+html[data-theme=nebula] .workspace{--bar-fill:linear-gradient(90deg,#d8ac62,#fff0c7)}
+html[data-theme=nebula] #taskList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
+html[data-theme=nebula] #taskList article{
+ margin:0;padding:20px;border-radius:26px;box-shadow:var(--theme-shadow);
+ background:radial-gradient(ellipse at 100% 0,#bcb3ff21,transparent 65%),#ffffff0e
+}
+html[data-theme=nebula] #taskList .task{grid-template-columns:28px minmax(0,1fr);align-content:start;align-items:start}
+html[data-theme=nebula] .task>div:nth-child(3){grid-column:2}
+html[data-theme=nebula] #taskList .task-actions{justify-content:flex-start}
+html[data-theme=nebula] .filters nav{background:#ffffff0e;border-radius:26px;padding:5px}
+html[data-theme=nebula] :is(dialog.glass button,dialog.glass input,.intro .primary,.import-label){border-radius:28px}
+html[data-theme=nebula] .workspace .task-progress progress{box-shadow:0 0 14px #efd39a21}
+
+/* Amber Theater */
+html[data-theme=amber] .workspace{--bar-fill:repeating-linear-gradient(90deg,#edc77f 0 8px,#ba8947 8px 10px)}
+html[data-theme=amber] .intro{align-items:center}
+html[data-theme=amber] :is(.filters,.filters nav){justify-content:center}
+html[data-theme=amber] #taskList article{
+ margin-top:16px;border:3px double #e4b86355;border-radius:20px;padding:20px;background:#ffffff0d
+}
+html[data-theme=amber] :is(.job h2,.task h3,dialog.glass h2,.filters nav button){
+ font-family:var(--theme-font);font-size:17px;letter-spacing:.03em
+}
+html[data-theme=amber] #taskList .task-actions{border-top:1px dashed #e4b86377;padding-top:12px;margin-top:8px}
+html[data-theme=amber] dialog.glass .dialog-head{border-bottom:3px double #e4b86377}
+@media(max-width:760px){
+ body>header{gap:8px;padding:12px}
+ .workspace .filters{display:flex;gap:10px}
+ .workspace #searchTasks{flex:1 1 100%;margin:0}
+ .workspace .filters nav{width:100%}
+ .workspace .filters nav button{flex:1 1 auto}
+ #taskList .task-actions{justify-content:flex-start}
+ #taskList .task :is(.task-actions,div:nth-child(3)){grid-column:1/-1}
+ html[data-theme] #taskList article{padding:14px}
+ html[data-theme] .workspace{padding:14px}
+ .workspace>.stats>*{flex-grow:1;text-align:center;justify-content:center}
+ .workspace>.stats button{padding-inline:9px}
+ .dialog-head{flex-wrap:wrap}
+}

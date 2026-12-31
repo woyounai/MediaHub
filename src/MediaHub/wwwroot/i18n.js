@@ -1,5 +1,12 @@
 (() => {
 const pairs = {
+'动态背景':'Animated background','系统已开启减少动态效果，背景保持静止。':'Your system prefers reduced motion. The background stays still.',
+'界面主题':'Appearance','主题':'Theme','选择主题预览效果，套用到此浏览器的媒体库和管理页面。':'Preview a theme, then apply it to the library and management pages in this browser.',
+'曜石极简':'Obsidian','星云夜色':'Nebula','琥珀剧院':'Amber Theater','深蓝玻璃 · 宽幅封面':'Navy glass · Wide covers',
+'炭黑底色 · 横向卡片':'Graphite · Wide tiles','星空顶栏 · 悬浮封面':'Starry tabs · Inset covers',
+'复古剧院 · 票根卡片':'Classic theater · Tickets','套用':'Apply','恢复默认':'Reset to default',
+'影厅风格':'Theater style','星空影厅':'Starlight','复古金幕':'Art Deco','极光露天':'Aurora','纯黑放映':'Pure black',
+'影厅背景加载失败，请重试。':'Could not load the theater backdrop. Try again.',
 '预览任务':'Preview tasks','暂停队列':'Pause queue','继续队列':'Resume queue','重试全部失败项':'Retry all failed',
 '队列已暂停':'Queue paused','队列空闲':'Queue idle','正在为播放或文件操作让行':'Waiting for playback or file operations',
 '继续队列后恢复生成':'Resume the queue to generate previews','空闲后自动继续':'Resumes automatically when idle',
